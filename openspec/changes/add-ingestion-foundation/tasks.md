@@ -21,10 +21,10 @@ Each numbered group is one PR, merged in order. Every PR must leave `pnpm test` 
 
 ## 3. PR 3 – Docker and compose
 
-- [ ] 3.1 Add multi-stage `Dockerfile` and `.dockerignore`; verify `docker build` succeeds and the container serves a valid `POST /logs/json`
-- [ ] 3.2 Add `nginx.conf` and `docker-compose.yml` (`api` without host port, `nginx` on 8080 with Docker DNS resolver); verify `docker compose up --build` serves requests on `localhost:8080`
-- [ ] 3.3 Verify scaling: `docker compose up --scale api=3`, send ≥10 requests, confirm all three containers' logs show records
-- [ ] 3.4 Document compose usage in README
+- [x] 3.1 Add multi-stage `Dockerfile` and `.dockerignore`; verify `docker build` succeeds and the container serves a valid `POST /logs/json`
+- [x] 3.2 Add `nginx.conf` and `docker-compose.yml` (`api` without host port, `nginx` on 8080 with Docker DNS resolver); verify `docker compose up --build` serves requests on `localhost:8080`
+- [x] 3.3 Verify scaling: `docker compose up --scale api=3`, send ≥10 requests, confirm all three containers' logs show records
+- [x] 3.4 Document compose usage in README
 
 ## 4. PR 4 – Makefile
 

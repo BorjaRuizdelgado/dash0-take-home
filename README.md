@@ -67,3 +67,22 @@ pnpm lint       # ESLint over the whole project
 pnpm typecheck  # tsc --noEmit
 pnpm test       # vitest run
 ```
+
+## Docker and compose
+
+The service runs as a multi-stage image (`Dockerfile`: build with `tsc`, then a runtime image with production dependencies running `node dist/index.js` as a non-root user). `docker-compose.yml` starts the `api` service with no host port, and an `nginx` load balancer published on `localhost:8080`. nginx resolves `api` through Docker's DNS on each request, so replicas added with `--scale` are picked up without a reload.
+
+```sh
+docker compose up --build          # build the image and start api + nginx on http://localhost:8080
+docker compose up -d --scale api=3 # run three api replicas behind nginx
+docker compose logs -f api         # follow the accepted-record lines from every replica
+docker compose down                # stop and remove the stack
+```
+
+Send a batch through the load balancer:
+
+```sh
+curl -X POST http://localhost:8080/logs/json \
+  -H 'content-type: application/json' \
+  -d '[{"timestamp":"2024-11-01T12:00:00Z","level":"info","message":"hello"}]'
+```
