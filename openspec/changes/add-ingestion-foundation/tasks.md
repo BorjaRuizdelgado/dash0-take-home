@@ -12,12 +12,12 @@ Each numbered group is one PR, merged in order. Every PR must leave `pnpm test` 
 
 ## 2. PR 2 – `POST /logs/json`
 
-- [ ] 2.1 Add `zod`, `supertest`, `@types/supertest`; define `LogRecord` schema and batch schema (1..max, strict) in `src/logs/schema.ts` with unit tests for each valid/invalid shape in the spec
-- [ ] 2.2 Add `LogSink` interface and `stdoutSink` in `src/logs/sink.ts`; unit test that it writes one JSON line per record
-- [ ] 2.3 Add `src/logs/router.ts` (validate whole batch, push to sink, `202 {accepted}`, `400 {error, details:[{index,message}]}`); route tests with a fake sink cover: valid batch, single record, no meta, one bad record (nothing emitted, index reported), non-array, empty array, oversize batch
-- [ ] 2.4 Add `src/http/errors.ts` (JSON 404, malformed-JSON 400, 413 handler) and wire in `createApp(sink)`; tests cover unknown route, bad JSON, oversized body
-- [ ] 2.5 Add `bodyLimit` and `maxBatchSize` to `src/config.ts`; wire in `src/index.ts` with `stdoutSink`; remove the Hello World route and its usage
-- [ ] 2.6 Verify end to end: `pnpm dev` then `curl` a valid and an invalid batch, confirming `202` and STDOUT lines / `400`
+- [x] 2.1 Add `zod`, `supertest`, `@types/supertest`; define `LogRecord` schema and batch schema (1..max, strict) in `src/logs/schema.ts` with unit tests for each valid/invalid shape in the spec
+- [x] 2.2 Add `LogSink` interface and `stdoutSink` in `src/logs/sink.ts`; unit test that it writes one JSON line per record
+- [x] 2.3 Add `src/logs/router.ts` (validate whole batch, push to sink, `202 {accepted}`, `400 {error, details:[{index,message}]}`); route tests with a fake sink cover: valid batch, single record, no meta, one bad record (nothing emitted, index reported), non-array, empty array, oversize batch
+- [x] 2.4 Add `src/http/errors.ts` (JSON 404, malformed-JSON 400, 413 handler) and wire in `createApp(sink)`; tests cover unknown route, bad JSON, oversized body
+- [x] 2.5 Add `bodyLimit` and `maxBatchSize` to `src/config.ts`; wire in `src/index.ts` with `stdoutSink`; remove the Hello World route and its usage
+- [x] 2.6 Verify end to end: `pnpm dev` then `curl` a valid and an invalid batch, confirming `202` and STDOUT lines / `400`
 
 ## 3. PR 3 – Docker and compose
 
