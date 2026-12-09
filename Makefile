@@ -3,8 +3,9 @@
 
 PNPM ?= pnpm
 N ?= 3
+SCENARIO ?=
 
-.PHONY: help install dev start lint typecheck test check up down scale logs
+.PHONY: help install dev start lint typecheck test check up down scale logs harness
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-12s %s\n", $$1, $$2}'
@@ -41,3 +42,6 @@ scale: ## Run N api replicas behind nginx (default N=3, e.g. make scale N=5)
 
 logs: ## Follow compose logs (Ctrl-C to stop)
 	docker compose logs -f
+
+harness: ## Run the request harness against BASE_URL (default http://localhost:8080; SCENARIO=<name> runs one)
+	$(PNPM) harness "$(SCENARIO)"

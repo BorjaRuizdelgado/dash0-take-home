@@ -34,11 +34,11 @@ Each numbered group is one PR, merged in order. Every PR must leave `pnpm test` 
 
 ## 5. PR 5 – Request harness
 
-- [ ] 5.1 Add `harness/scenarios.ts` (data) with good scenarios (single, batch of N, no meta) and bad ones (bad JSON, non-array, empty array, bad level, bad timestamp, missing message, extra field, one bad record in a batch, oversize body, unknown route), each with expected status
-- [ ] 5.2 Add `harness/run.ts` runner (`BASE_URL`, optional scenario name arg, per-scenario pass/fail output, non-zero exit on failure) and unit tests for the compare/summary logic
-- [ ] 5.3 Add an integration test that starts `createApp()` on an ephemeral port and runs all scenarios against it; verify it passes and that a deliberately wrong expectation fails
-- [ ] 5.4 Add `make harness` (and `make harness SCENARIO=<name>`); verify against `make up`
-- [ ] 5.5 Document how to add scenarios (including the planned auth/rate-limit ones) in README
+- [x] 5.1 Add `harness/scenarios.ts` (data) with good scenarios (single, batch of N, no meta) and bad ones (bad JSON, non-array, empty array, bad level, bad timestamp, missing message, extra field, one bad record in a batch, oversize body, unknown route), each with expected status
+- [x] 5.2 Add `harness/run.ts` runner (`BASE_URL`, optional scenario name arg, per-scenario pass/fail output, non-zero exit on failure) and unit tests for the compare/summary logic
+- [x] 5.3 Add an integration test that starts `createApp()` on an ephemeral port and runs all scenarios against it; verify it passes and that a deliberately wrong expectation fails
+- [x] 5.4 Add `make harness` (and `make harness SCENARIO=<name>`); verify against `make up`
+- [x] 5.5 Document how to add scenarios (including the planned auth/rate-limit ones) in README
 
 ## Workflow follow-up
 
