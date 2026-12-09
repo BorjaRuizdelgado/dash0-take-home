@@ -28,9 +28,9 @@ Each numbered group is one PR, merged in order. Every PR must leave `pnpm test` 
 
 ## 4. PR 4 – Makefile
 
-- [ ] 4.1 Add `Makefile` with `help` (default), `install`, `dev`, `start`, `lint`, `typecheck`, `test`, `check`, `up`, `down`, `scale N=`, `logs`; verify each target runs and `make help` lists them
-- [ ] 4.2 Verify `make check` fails when a lint error is introduced and passes after revert
-- [ ] 4.3 Update README quick-start to use make targets only
+- [x] 4.1 Add `Makefile` with `help` (default), `install`, `dev`, `start`, `lint`, `typecheck`, `test`, `check`, `up`, `down`, `scale N=`, `logs`; verify each target runs and `make help` lists them
+- [x] 4.2 Verify `make check` fails when a lint error is introduced and passes after revert
+- [x] 4.3 Update README quick-start to use make targets only
 
 ## 5. PR 5 – Request harness
 

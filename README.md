@@ -47,6 +47,20 @@ all while being designed with scale in mind.
 * Mark spans as error when processing fails, and record the exception.
 * Use Dash0 as Backend for OpenTelemetry traces. You can sign up for a free account at https://dash0.com and get your API key to configure the OpenTelemetry exporter.
 
+## Quick start
+
+All day-to-day work goes through the Makefile. Run `make help` to list the targets.
+
+```sh
+make install      # install dependencies (frozen lockfile)
+make check        # lint + typecheck + tests
+make dev          # run on the host in watch mode (http://localhost:3003)
+make up           # build and start api + nginx in Docker (http://localhost:8080)
+make scale N=3    # run three api replicas behind nginx
+make logs         # follow container logs (Ctrl-C to stop)
+make down         # stop and remove the compose stack
+```
+
 ## Code quality
 
 ESLint (flat config in `eslint.config.mjs`) enforces the TypeScript recommended rules plus these limits:
@@ -63,9 +77,9 @@ ESLint (flat config in `eslint.config.mjs`) enforces the TypeScript recommended 
 Commands:
 
 ```sh
-pnpm lint       # ESLint over the whole project
-pnpm typecheck  # tsc --noEmit
-pnpm test       # vitest run
+make lint       # ESLint over the whole project
+make typecheck  # tsc --noEmit
+make test       # vitest run
 ```
 
 ## Docker and compose
@@ -73,10 +87,10 @@ pnpm test       # vitest run
 The service runs as a multi-stage image (`Dockerfile`: build with `tsc`, then a runtime image with production dependencies running `node dist/index.js` as a non-root user). `docker-compose.yml` starts the `api` service with no host port, and an `nginx` load balancer published on `localhost:8080`. nginx resolves `api` through Docker's DNS on each request, so replicas added with `--scale` are picked up without a reload.
 
 ```sh
-docker compose up --build          # build the image and start api + nginx on http://localhost:8080
-docker compose up -d --scale api=3 # run three api replicas behind nginx
-docker compose logs -f api         # follow the accepted-record lines from every replica
-docker compose down                # stop and remove the stack
+make up          # build the image and start api + nginx on http://localhost:8080
+make scale N=3   # run three api replicas behind nginx
+make logs        # follow the accepted-record lines from every replica
+make down        # stop and remove the stack
 ```
 
 Send a batch through the load balancer:
