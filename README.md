@@ -46,3 +46,24 @@ all while being designed with scale in mind.
 * Add relevant span attributes: log.level, log.service (from meta.service), queue.depth, worker.retry_count.
 * Mark spans as error when processing fails, and record the exception.
 * Use Dash0 as Backend for OpenTelemetry traces. You can sign up for a free account at https://dash0.com and get your API key to configure the OpenTelemetry exporter.
+
+## Code quality
+
+ESLint (flat config in `eslint.config.mjs`) enforces the TypeScript recommended rules plus these limits:
+
+| Rule | Limit |
+| --- | --- |
+| `complexity` | 10 |
+| `max-lines` | 150 per file (blank lines and comments skipped) |
+| `max-lines-per-function` | 40 (100 in `*.test.ts`) |
+| `max-depth` | 3 |
+| `max-params` | 4 |
+| `no-console` | error (write output via `process.stdout.write` or the sink) |
+
+Commands:
+
+```sh
+pnpm lint       # ESLint over the whole project
+pnpm typecheck  # tsc --noEmit
+pnpm test       # vitest run
+```

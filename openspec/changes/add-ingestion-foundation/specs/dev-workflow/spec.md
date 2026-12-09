@@ -1,0 +1,41 @@
+## ADDED Requirements
+
+### Requirement: Enforced code-quality limits
+The project SHALL provide a lint command that fails on violations of the recommended TypeScript rules and on these limits: cyclomatic complexity above 10, function length above 40 lines, file length above 150 lines, nesting depth above 3, and more than 4 parameters per function.
+
+#### Scenario: Over-complex function
+- **WHEN** a function exceeds the complexity limit
+- **THEN** the lint command exits non-zero and names the rule
+
+#### Scenario: Clean tree
+- **WHEN** the lint command runs on a conforming tree
+- **THEN** it exits zero
+
+### Requirement: Single entry point via Makefile
+The project SHALL provide a Makefile with a target for each of: installing dependencies, running in dev mode, running the built service, lint, typecheck, tests, a combined `check` (lint + typecheck + tests), starting and stopping the compose stack, scaling it, and running the request harness. `make help` SHALL list the targets.
+
+#### Scenario: Combined check
+- **WHEN** a developer runs `make check`
+- **THEN** lint, typecheck and tests all run and the command fails if any fails
+
+### Requirement: Containerised run with horizontal scaling
+The project SHALL provide a compose setup that starts the service behind a single published load-balanced port, and SHALL support running multiple service replicas without host port conflicts.
+
+#### Scenario: Scale to three replicas
+- **WHEN** a developer runs `make scale N=3`
+- **THEN** three service containers run and requests to the published port are distributed across them
+
+### Requirement: Request harness
+The project SHALL provide a harness that sends a named set of valid and invalid requests to a configurable base URL, compares each response status with the scenario's expectation, prints a per-scenario pass/fail summary, and exits non-zero if any scenario fails. Scenarios SHALL be defined as data so new ones can be added without changing the runner.
+
+#### Scenario: Harness against healthy service
+- **WHEN** the harness runs against a service implementing `log-ingestion`
+- **THEN** every scenario passes and the harness exits zero
+
+#### Scenario: Harness detects regression
+- **WHEN** the service returns an unexpected status for a scenario
+- **THEN** that scenario is reported as failed with expected and actual status, and the exit code is non-zero
+
+#### Scenario: Run a single scenario
+- **WHEN** the harness is given a scenario name
+- **THEN** only that scenario runs
