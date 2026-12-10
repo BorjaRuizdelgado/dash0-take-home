@@ -115,6 +115,7 @@ Integers are validated at startup: `PORT` (1–65535, default `3003`), `BODY_LIM
 
 Behaviour:
 
+- Backpressure (queue mode): when the waiting depth is at or above `MAX_QUEUE_DEPTH`, the API answers `503` with `{"error":"Queue full"}` and `Retry-After: 5`, and enqueues nothing. Validation runs first, so an invalid batch still gets `400`. The depth is the waiting count only, and the check is not atomic across replicas, so the limit can be overshot slightly (see [known issues](docs/known-issues.md)).
 - Up to 3 retries per record (4 attempts in total), with a fixed 1 s backoff between attempts.
 - Failed jobs are kept (last 1000) in BullMQ's failed set.
 - To see failures and retries, send a record with `"meta": {"simulateFailure": true}` (it fails every attempt) or set `WORKER_FAILURE_RATE` (see [docs/observability.md](docs/observability.md#triggering-failures)).
