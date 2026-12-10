@@ -30,14 +30,14 @@ The project SHALL provide a local web UI, started by a Makefile target, that lis
 - **THEN** the page shows the request that will be sent: method and full URL built from the base URL field, every header including `Authorization` with the key from the API key field when the scenario sends it, the body, and the number of concurrent sends for a burst
 - **AND** the shown URL and `Authorization` header follow edits to the base URL and API key fields
 
-#### Scenario: Keep sending
-- **WHEN** the developer turns on "Keep sending" with an interval
-- **THEN** the UI server runs every scenario, waits the interval, and repeats until stopped, so telemetry keeps flowing without manual clicks
-- **AND** the page shows that the loop is running, how many runs it has done, and the latest results, and keeps doing so after a reload
-- **AND** the loop keeps running when the page is in a background tab or closed, and stops when the developer turns it off or the UI server exits
+#### Scenario: Simulate production traffic
+- **WHEN** the developer clicks "Simulate traffic" with a rate in requests per second
+- **THEN** the UI server keeps sending batches of random log records that the API accepts (varied services, levels, messages and metadata, current timestamps) at about that rate until stopped, so telemetry keeps flowing like a production service
+- **AND** the page shows live counts of requests and records sent, responses by status, recent requests, and the last request as raw HTTP, and keeps doing so after a reload
+- **AND** the traffic keeps flowing when the page is in a background tab or closed, and stops when the developer stops it or the UI server exits
 
-#### Scenario: Manual run while sending
-- **WHEN** a manual run is requested while the loop is running
+#### Scenario: Manual run while simulating
+- **WHEN** a manual scenario run is requested while traffic is being simulated, or traffic is started while a manual run is in flight
 - **THEN** the server responds `409` and sends no requests
 
 ### Requirement: Harness UI is local only
