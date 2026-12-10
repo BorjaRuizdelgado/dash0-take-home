@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { LogRecord } from '../logs/schema';
+import type { LogRecord } from '../shared/logRecord';
 import { createProcessor } from './processor';
 
 const record: LogRecord = { timestamp: '2024-11-01T12:00:00Z', level: 'info', message: 'hello' };

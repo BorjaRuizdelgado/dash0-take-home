@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Queue, Worker, type Job } from 'bullmq';
 import IORedis from 'ioredis';
-import type { LogRecord } from '../logs/schema';
-import { createQueueSink } from './queueSink';
+import type { LogRecord } from '../shared/logRecord';
+import { JOB_OPTIONS } from '../shared/queue';
 
 const TEST_TIMEOUT_MS = 15_000;
 
@@ -11,6 +11,11 @@ const record: LogRecord = { timestamp: '2024-11-01T12:00:00Z', level: 'info', me
 
 function makeRecords(count: number): LogRecord[] {
     return Array.from({ length: count }, (_, i) => ({ ...record, message: `message ${i}` }));
+}
+
+// Enqueues the way the API does (one job per record, shared JOB_OPTIONS) without importing API code.
+async function enqueue(queue: Queue<LogRecord>, records: LogRecord[]): Promise<void> {
+    await queue.addBulk(records.map((data) => ({ name: 'log', data, opts: JOB_OPTIONS })));
 }
 
 function waitForWorkerEvent(
@@ -83,7 +88,7 @@ describe.skipIf(!process.env.REDIS_URL)('log queue against real Redis', () => {
             });
             const completed = waitForWorkerEvent(w, 'completed', () => true);
 
-            await createQueueSink(queue).push([record]);
+            await enqueue(queue, [record]);
             await completed;
 
             expect(attemptsSeen).toHaveLength(3);
@@ -97,7 +102,7 @@ describe.skipIf(!process.env.REDIS_URL)('log queue against real Redis', () => {
             const w = startWorker(processor);
             const failedFinal = waitForWorkerEvent(w, 'failed', (job) => job?.attemptsMade === 3);
 
-            await createQueueSink(queue).push([record]);
+            await enqueue(queue, [record]);
             await failedFinal;
 
             expect(processor).toHaveBeenCalledTimes(3);
@@ -123,7 +128,7 @@ describe.skipIf(!process.env.REDIS_URL)('log queue against real Redis', () => {
             }, 5);
             const allCompleted = waitForWorkerEvent(w, 'completed', () => processed === jobCount);
 
-            await createQueueSink(queue).push(makeRecords(jobCount));
+            await enqueue(queue, makeRecords(jobCount));
             await allCompleted;
 
             expect(processed).toBe(jobCount);

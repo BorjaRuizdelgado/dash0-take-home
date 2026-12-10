@@ -18,7 +18,7 @@ services:
     # Same image as api; only the command differs.
     image: dash0-log-service
     # No container_name and no ports: scale with `docker compose up --scale worker=N`.
-    command: ["node", "dist/worker.js"]
+    command: ["node", "dist/worker/index.js"]
     environment:
       REDIS_URL: redis://redis:6379
       WORKER_CONCURRENCY: "5"

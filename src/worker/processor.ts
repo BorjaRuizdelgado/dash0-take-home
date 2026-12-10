@@ -1,5 +1,5 @@
 import type { Job } from 'bullmq';
-import type { LogRecord } from '../logs/schema';
+import type { LogRecord } from '../shared/logRecord';
 
 export interface ProcessorDeps {
     minDelayMs?: number;

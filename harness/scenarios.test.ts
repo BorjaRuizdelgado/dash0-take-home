@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { config } from '../src/config';
+import { config } from '../src/api/config';
 import { OVERSIZE_BODY_BYTES, scenarios } from './scenarios';
 
 describe('scenario data', () => {

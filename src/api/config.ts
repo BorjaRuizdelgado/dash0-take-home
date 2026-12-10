@@ -66,7 +66,6 @@ export const config = {
     bodyLimit: parseInt(process.env.BODY_LIMIT_BYTES ?? '1048576', 10),
     maxBatchSize: parseInt(process.env.MAX_BATCH_SIZE ?? '1000', 10),
     redisUrl: process.env.REDIS_URL || undefined,
-    workerConcurrency: parseInt(process.env.WORKER_CONCURRENCY ?? '5', 10),
     rateLimit: service.rateLimit,
     apiKeys: service.apiKeys,
 };

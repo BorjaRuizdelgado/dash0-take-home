@@ -3,9 +3,10 @@ import IORedis from 'ioredis';
 import { createApp } from './app';
 import { createMemoryKeyStore } from './auth/keyStore';
 import { config } from './config';
-import type { LogRecord } from './logs/schema';
+import type { LogRecord } from '../shared/logRecord';
 import { stdoutSink, type LogSink } from './logs/sink';
-import { createQueueSink, LOG_QUEUE_NAME } from './queue/queueSink';
+import { LOG_QUEUE_NAME } from '../shared/queue';
+import { createQueueSink } from './queue/queueSink';
 
 function log(level: 'info' | 'error', message: string, stream: NodeJS.WriteStream = process.stdout): void {
     stream.write(JSON.stringify({ level, message }) + '\n');

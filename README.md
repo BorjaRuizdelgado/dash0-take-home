@@ -40,7 +40,7 @@ make test       # vitest run
 
 ## Docker and compose
 
-The service runs as a multi-stage image (`Dockerfile`: build with `tsc`, then a runtime image with production dependencies running `node dist/index.js` as a non-root user). `docker-compose.yml` starts the `api` service with no host port, and an `nginx` load balancer published on `localhost:8080`. nginx resolves `api` through Docker's DNS on each request, so replicas added with `--scale` are picked up without a reload.
+The service runs as a multi-stage image (`Dockerfile`: build with `tsc`, then a runtime image with production dependencies running `node dist/api/index.js` as a non-root user). `docker-compose.yml` starts the `api` service with no host port, and an `nginx` load balancer published on `localhost:8080`. nginx resolves `api` through Docker's DNS on each request, so replicas added with `--scale` are picked up without a reload.
 
 ```sh
 make up          # build the image and start api + nginx on http://localhost:8080
@@ -68,7 +68,7 @@ Keys and the limit live in `config/service.json` (override the path with `CONFIG
 { "rateLimit": { "limit": 10, "windowMs": 1000 }, "apiKeys": [{ "id": "demo", "key": "dev-key-change-me" }] }
 ```
 
-The committed `dev-key-change-me` is a development key so `make up` and `make harness` work with no setup; mount your own file in real deployments. Keys are looked up through the `KeyStore` interface (`src/auth/keyStore.ts`), so the in-memory store can be swapped.
+The committed `dev-key-change-me` is a development key so `make up` and `make harness` work with no setup; mount your own file in real deployments. Keys are looked up through the `KeyStore` interface (`src/api/auth/keyStore.ts`), so the in-memory store can be swapped.
 
 ## Request harness
 
@@ -127,4 +127,4 @@ REDIS_URL=redis://localhost:6379 make dev  # API enqueues instead of printing
 make worker                              # worker on the host
 ```
 
-The queue integration tests (`src/queue/queue.integration.test.ts`) run only when `REDIS_URL` is set and are skipped otherwise.
+The queue integration tests (`src/worker/queue.integration.test.ts`) run only when `REDIS_URL` is set and are skipped otherwise.

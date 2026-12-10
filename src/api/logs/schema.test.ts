@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createBatchSchema, LogRecordSchema } from './schema';
+import { LogRecordSchema } from '../../shared/logRecord';
+import { createBatchSchema } from './schema';
 
 function record(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return { timestamp: '2024-11-01T12:00:00Z', level: 'info', message: 'hello', ...overrides };

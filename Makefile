@@ -20,7 +20,7 @@ dev: ## Run the service in watch mode on the host (port 3003; set REDIS_URL to e
 
 start: ## Build and run the compiled service on the host (port 3003; set REDIS_URL to enqueue instead of printing)
 	$(PNPM) build
-	node dist/index.js
+	node dist/api/index.js
 
 lint: ## Run ESLint over the project
 	$(PNPM) lint

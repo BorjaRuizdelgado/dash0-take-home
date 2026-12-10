@@ -1,10 +1,10 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app';
-import { createMemoryKeyStore } from '../src/auth/keyStore';
-import { config } from '../src/config';
-import type { LogSink } from '../src/logs/sink';
+import { createApp } from '../src/api/app';
+import { createMemoryKeyStore } from '../src/api/auth/keyStore';
+import { config } from '../src/api/config';
+import type { LogSink } from '../src/api/logs/sink';
 import { runScenarios, type ScenarioResult } from './run';
 import { scenarios } from './scenarios';
 

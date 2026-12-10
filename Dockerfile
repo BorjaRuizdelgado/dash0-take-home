@@ -21,4 +21,4 @@ COPY --from=build /app/dist ./dist
 COPY config ./config
 USER node
 EXPOSE 3003
-CMD ["node", "dist/index.js"]
+CMD ["node", "dist/api/index.js"]

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stdoutSink } from './sink';
-import type { LogRecord } from './schema';
+import type { LogRecord } from '../../shared/logRecord';
 
 afterEach(() => {
     vi.restoreAllMocks();

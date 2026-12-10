@@ -14,7 +14,3 @@ export const LogRecordSchema = z.strictObject({
 });
 
 export type LogRecord = z.infer<typeof LogRecordSchema>;
-
-export function createBatchSchema(maxBatchSize: number) {
-    return z.array(LogRecordSchema).min(1).max(maxBatchSize);
-}

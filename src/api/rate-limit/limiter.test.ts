@@ -2,7 +2,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import { createMemoryKeyStore } from '../auth/keyStore';
-import type { LogRecord } from '../logs/schema';
+import type { LogRecord } from '../../shared/logRecord';
 import type { LogSink } from '../logs/sink';
 
 const keyStore = createMemoryKeyStore([
