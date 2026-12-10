@@ -11,7 +11,7 @@ Each numbered group is one PR, merged in order. Every PR must leave `make check`
 
 ## 2. PR – Worker service
 
-- [ ] 2.1 `src/queue/processor.ts`: `createProcessor` with injected `sleep`/`random`/`write`, delay uniformly 1–5 s, writes JSON line
+- [x] 2.1 `src/queue/processor.ts`: `createProcessor` with injected `sleep`/`random`/`write`, delay uniformly 1–5 s, writes JSON line
 - [ ] 2.2 `src/worker.ts`: BullMQ `Worker` with `concurrency` (default 5, `WORKER_CONCURRENCY`), graceful shutdown on `SIGTERM`/`SIGINT`; `worker` script in `package.json`
 - [ ] 2.3 Unit tests for the processor (delay bounds, output, failure propagates)
 - [ ] 2.4 Redis integration test, skipped without `REDIS_URL`: flaky processor succeeds on attempt 3; always-failing ends failed after 3 attempts; concurrency never exceeds 5
