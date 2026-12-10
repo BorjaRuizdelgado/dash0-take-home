@@ -1,8 +1,11 @@
+// Must stay the FIRST import: it starts OpenTelemetry before express/http/ioredis are loaded. Do not reorder.
+import { telemetry } from '../shared/instrument';
 import IORedis from 'ioredis';
 import { Worker } from 'bullmq';
 import { config } from './config';
 import type { LogRecord } from '../shared/logRecord';
 import { LOG_QUEUE_NAME } from '../shared/queue';
+import { shutdownTelemetry } from '../shared/telemetry';
 import { createProcessor } from './processor';
 
 function log(level: 'info' | 'error', message: string, stream: NodeJS.WriteStream = process.stdout): void {
@@ -53,6 +56,7 @@ async function shutdown(signal: string): Promise<void> {
         log('error', `Failed to close worker: ${err instanceof Error ? err.message : String(err)}`, process.stderr);
     }
     connection.disconnect();
+    await shutdownTelemetry(telemetry);
     process.exit(0);
 }
 

@@ -1,3 +1,5 @@
+// Must stay the FIRST import: it starts OpenTelemetry before express/http/ioredis are loaded. Do not reorder.
+import { telemetry } from '../shared/instrument';
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 import { createApp } from './app';
@@ -6,6 +8,7 @@ import { config } from './config';
 import type { LogRecord } from '../shared/logRecord';
 import { stdoutSink, type LogSink } from './logs/sink';
 import { LOG_QUEUE_NAME } from '../shared/queue';
+import { shutdownTelemetry } from '../shared/telemetry';
 import { createQueueSink } from './queue/queueSink';
 
 function log(level: 'info' | 'error', message: string, stream: NodeJS.WriteStream = process.stdout): void {
@@ -51,6 +54,7 @@ async function shutdown(signal: string): Promise<void> {
         }
         queueResources.redis.disconnect();
     }
+    await shutdownTelemetry(telemetry);
     process.exit(0);
 }
 
