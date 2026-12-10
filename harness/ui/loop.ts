@@ -1,36 +1,24 @@
-import type { ScenarioResult, Summary } from '../run';
-
-export interface LoopSettings {
-    baseUrl: string;
-    apiKey?: string;
-    intervalMs: number;
-}
-
-export interface RunReport {
-    results: ScenarioResult[];
-    summary: Summary;
-    durationMs: number;
-}
-
-export interface LoopStatus {
-    running: boolean;
-    /** Running, or finishing the run that was in flight when it was stopped; manual runs wait until false. */
-    busy: boolean;
-    baseUrl: string | null;
-    intervalMs: number | null;
-    iterations: number;
-    lastRun: (RunReport & { finishedAt: string }) | null;
-}
-
-export interface LoopDeps {
-    runOnce: (settings: LoopSettings) => Promise<RunReport>;
+export interface LoopDeps<S, R> {
+    runOnce: (settings: S) => Promise<R>;
+    /** Wait after each run. `result` is undefined when runOnce threw. Negative values count as 0. */
+    delayMs: (settings: S, result: R | undefined) => number;
     now?: () => Date;
 }
 
-export interface LoopController {
-    start(settings: LoopSettings): void;
+export interface LoopStatus<S, R> {
+    running: boolean;
+    /** Running, or finishing the run that was in flight when it was stopped; manual runs wait until false. */
+    busy: boolean;
+    /** The settings of the running loop, null once stopped. */
+    settings: S | null;
+    iterations: number;
+    lastRun: { result: R; finishedAt: string } | null;
+}
+
+export interface LoopController<S, R> {
+    start(settings: S): void;
     stop(): void;
-    status(): LoopStatus;
+    status(): LoopStatus<S, R>;
     isRunning(): boolean;
     /** Running, or still finishing the run that was in flight when it was stopped. */
     isBusy(): boolean;
@@ -39,20 +27,20 @@ export interface LoopController {
 }
 
 /** Repeats runOnce with a cancellable wait between runs. At most one loop runs at a time. */
-class Loop implements LoopController {
+class Loop<S, R> implements LoopController<S, R> {
     private running = false;
     // Bumped on every fresh start, so a run or loop from an earlier start cannot record or continue.
     private session = 0;
-    private settings: LoopSettings | null = null;
+    private settings: S | null = null;
     private iterations = 0;
-    private lastRun: LoopStatus['lastRun'] = null;
+    private lastRun: LoopStatus<S, R>['lastRun'] = null;
     private task: Promise<void> = Promise.resolve();
     private cancelWait: (() => void) | null = null;
     private inRun = false;
 
-    constructor(private readonly deps: LoopDeps) {}
+    constructor(private readonly deps: LoopDeps<S, R>) {}
 
-    start(next: LoopSettings): void {
+    start(next: S): void {
         this.settings = next;
         if (this.running) {
             return;
@@ -71,13 +59,11 @@ class Loop implements LoopController {
         this.cancelWait?.();
     }
 
-    status(): LoopStatus {
-        const active = this.running ? this.settings : null;
+    status(): LoopStatus<S, R> {
         return {
             running: this.running,
             busy: this.isBusy(),
-            baseUrl: active?.baseUrl ?? null,
-            intervalMs: active?.intervalMs ?? null,
+            settings: this.running && this.settings !== null ? structuredClone(this.settings) : null,
             iterations: this.iterations,
             lastRun: this.lastRun === null ? null : structuredClone(this.lastRun),
         };
@@ -96,7 +82,7 @@ class Loop implements LoopController {
     }
 
     /** The settings for session `id` while it is still the running loop, otherwise null. */
-    private liveSettings(id: number): LoopSettings | null {
+    private liveSettings(id: number): S | null {
         return this.running && id === this.session ? this.settings : null;
     }
 
@@ -112,17 +98,20 @@ class Loop implements LoopController {
         });
     }
 
-    private async iterate(id: number, current: LoopSettings): Promise<void> {
+    /** Runs once and returns its result, or undefined when runOnce threw (nothing is recorded then). */
+    private async iterate(id: number, current: S): Promise<R | undefined> {
         this.inRun = true;
         try {
-            const report = await this.deps.runOnce(current);
+            const result = await this.deps.runOnce(current);
             if (id === this.session) {
                 const now = this.deps.now ?? (() => new Date());
-                this.lastRun = { ...report, finishedAt: now().toISOString() };
+                this.lastRun = { result, finishedAt: now().toISOString() };
                 this.iterations += 1;
             }
+            return result;
         } catch {
             // A failed iteration records nothing; the loop keeps going.
+            return undefined;
         } finally {
             this.inRun = false;
         }
@@ -130,17 +119,17 @@ class Loop implements LoopController {
 
     private async runLoop(id: number): Promise<void> {
         let current = this.liveSettings(id);
-        while (current) {
-            await this.iterate(id, current);
+        while (current !== null) {
+            const result = await this.iterate(id, current);
             current = this.liveSettings(id);
-            if (current) {
-                await this.wait(current.intervalMs);
+            if (current !== null) {
+                await this.wait(Math.max(0, this.deps.delayMs(current, result)));
                 current = this.liveSettings(id);
             }
         }
     }
 }
 
-export function createLoop(deps: LoopDeps): LoopController {
+export function createLoop<S, R>(deps: LoopDeps<S, R>): LoopController<S, R> {
     return new Loop(deps);
 }

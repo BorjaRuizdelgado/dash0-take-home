@@ -1,8 +1,8 @@
 import { HttpError } from './http';
 
-export const DEFAULT_INTERVAL_MS = 5000;
-const MIN_INTERVAL_MS = 1000;
-const MAX_INTERVAL_MS = 600000;
+export const DEFAULT_RATE_PER_SEC = 2;
+const MIN_RATE_PER_SEC = 0.2;
+const MAX_RATE_PER_SEC = 5;
 
 export interface RunRequest {
     baseUrl: string;
@@ -10,10 +10,10 @@ export interface RunRequest {
     name?: string;
 }
 
-export interface LoopRequest {
+export interface TrafficRequest {
     baseUrl: string;
     apiKey?: string;
-    intervalMs: number;
+    ratePerSec: number;
 }
 
 export function isHttpUrl(value: unknown): value is string {
@@ -32,8 +32,8 @@ export function isOptionalString(value: unknown): value is string | undefined {
     return value === undefined || typeof value === 'string';
 }
 
-function isIntervalMs(value: unknown): value is number {
-    return typeof value === 'number' && Number.isInteger(value) && value >= MIN_INTERVAL_MS && value <= MAX_INTERVAL_MS;
+function isRatePerSec(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= MIN_RATE_PER_SEC && value <= MAX_RATE_PER_SEC;
 }
 
 /** Checks the body of POST /api/run and returns it typed. */
@@ -51,13 +51,13 @@ export function validateRunRequest(body: unknown): RunRequest {
     return { baseUrl, apiKey, name };
 }
 
-/** Checks the body of POST /api/loop/start: a run's fields plus an optional intervalMs. */
-export function validateLoopRequest(body: unknown): LoopRequest {
+/** Checks the body of POST /api/traffic/start: a base URL, an optional API key and an optional ratePerSec. */
+export function validateTrafficRequest(body: unknown): TrafficRequest {
     const { baseUrl, apiKey } = validateRunRequest(body);
-    const raw = (body as Record<string, unknown>).intervalMs;
-    const intervalMs = raw === undefined ? DEFAULT_INTERVAL_MS : raw;
-    if (!isIntervalMs(intervalMs)) {
-        throw new HttpError(400, `intervalMs must be an integer from ${MIN_INTERVAL_MS} to ${MAX_INTERVAL_MS}`);
+    const raw = (body as Record<string, unknown>).ratePerSec;
+    const ratePerSec = raw === undefined ? DEFAULT_RATE_PER_SEC : raw;
+    if (!isRatePerSec(ratePerSec)) {
+        throw new HttpError(400, `ratePerSec must be a number from ${MIN_RATE_PER_SEC} to ${MAX_RATE_PER_SEC}`);
     }
-    return { baseUrl, apiKey, intervalMs };
+    return { baseUrl, apiKey, ratePerSec };
 }
