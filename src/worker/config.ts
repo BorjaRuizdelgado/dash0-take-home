@@ -1,3 +1,5 @@
+import { parseIntEnv } from '../shared/env';
+
 function parseFailureRate(raw: string | undefined): number {
     if (raw === undefined || raw.trim() === '') {
         return 0;
@@ -12,7 +14,7 @@ function parseFailureRate(raw: string | undefined): number {
 export function loadWorkerConfig(env: NodeJS.ProcessEnv = process.env) {
     return {
         redisUrl: env.REDIS_URL || undefined,
-        concurrency: parseInt(env.WORKER_CONCURRENCY ?? '5', 10),
+        concurrency: parseIntEnv(env, 'WORKER_CONCURRENCY', { default: 5, min: 1 }),
         // Share of attempts that fail on purpose, to exercise retries and error spans. 0 disables it.
         failureRate: parseFailureRate(env.WORKER_FAILURE_RATE),
     };
