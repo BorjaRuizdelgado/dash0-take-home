@@ -6,7 +6,8 @@ The API and the worker emit OpenTelemetry traces. A single trace follows a reque
 
 - **Trace across API, queue and worker.** `bullmq-otel` propagates the trace context inside the job, so the worker's spans join the API request's trace.
 - **Messaging attributes on BullMQ spans.** The PRODUCER (`addBulk`) and CONSUMER (`process`) spans also carry the OpenTelemetry messaging conventions: `messaging.system` (`bullmq`), `messaging.destination.name` (the queue), `messaging.operation.type` (`send` or `process`), `messaging.operation.name`, and `messaging.batch.message_count` for bulk adds. This lets backends draw the queue as a messaging hop instead of a direct API-to-worker call.
-- **HTTP, Express and ioredis spans** from the targeted OpenTelemetry instrumentations (not the full auto-instrumentation bundle).
+- **HTTP and Express spans** in both services, from the targeted OpenTelemetry instrumentations (not the full auto-instrumentation bundle).
+- **ioredis spans come from the worker only.** The API does not record them: BullMQ's `addBulk` sends one `EVALSHA` per record through a pipeline, so a batch of N records would add about N spans to the request's trace (52 for a 50-record batch, counting the rate-limit and depth checks) and flood the span buffer. The enqueue still shows as the single `addBulk` producer span. The API's Redis latency is still visible as time inside its HTTP span, and Redis server metrics come from the collector's `redis` receiver.
 - **`log.process` span** per record in the worker, with attributes:
   - `log.level` (always set)
   - `log.service` (`meta.service`, or `unknown` when the record has none)
@@ -44,7 +45,7 @@ Notes:
 
 - Each API replica reports the global waiting count for `queue.depth`, not its own share. Aggregate it with `max`, not `sum`, or the depth is multiplied by the replica count.
 - `jobs.*` count attempts and `records.*` count entries. A record that fails all 4 attempts adds 4 to `jobs.failed` and 1 to `records.failed`, so report "entries failed" from `records.failed`.
-- HTTP server and ioredis metrics and spans come from the targeted instrumentations, not from this code.
+- HTTP server metrics and spans come from the targeted instrumentations, not from this code. ioredis spans come from the worker's instrumentation list only (see "Where the code lives").
 - Metrics are exported every 60 seconds by default. `OTEL_METRIC_EXPORT_INTERVAL` (milliseconds) overrides the interval.
 
 ## Log correlation
@@ -96,7 +97,7 @@ Notes:
 ## Where the code lives
 
 - `src/shared/telemetry.ts`: `startTelemetry()` and `shutdownTelemetry()`, which create the NodeSDK when enabled.
-- `src/shared/instrument.ts`: starts the SDK on import. It must stay the **first import** in `src/api/index.ts` and `src/worker/index.ts`, because the instrumentations patch express, http and ioredis only when they load.
+- `src/api/instrument.ts` and `src/worker/instrument.ts`: start the SDK on import, with `redisSpans: false` (API) and `redisSpans: true` (worker). Each must stay the **first import** in its entrypoint (`src/api/index.ts` and `src/worker/index.ts`), because the instrumentations patch express, http and (in the worker) ioredis only when they load. Do not reorder imports.
 - `src/shared/queue.ts`: `createQueueTelemetry()`, passed as `telemetry` to every `Queue` and `Worker`.
 - `src/worker/processor.ts`: the `log.process` span.
 
