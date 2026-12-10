@@ -5,7 +5,7 @@ import { isSpanContextValid, trace } from '@opentelemetry/api';
  * trace_id and span_id so it can be correlated with the trace. Never throws.
  */
 export function log(
-    level: 'info' | 'error',
+    level: 'info' | 'warn' | 'error',
     message: string,
     fields: Record<string, unknown> = {},
     stream: NodeJS.WriteStream = process.stdout,

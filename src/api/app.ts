@@ -1,4 +1,5 @@
 import express from 'express';
+import type { Store } from 'express-rate-limit';
 import { createAuthMiddleware } from './auth/middleware';
 import type { KeyStore } from './auth/keyStore';
 import { errorHandler, notFoundHandler } from './http/errors';
@@ -11,6 +12,7 @@ export interface AppOptions {
     maxBatchSize: number;
     keyStore: KeyStore;
     rateLimit: RateLimitOptions;
+    rateLimitStore?: Store;
 }
 
 export function createApp(sink: LogSink, options: AppOptions) {
@@ -20,7 +22,7 @@ export function createApp(sink: LogSink, options: AppOptions) {
     app.use(
         '/logs',
         createAuthMiddleware(options.keyStore),
-        createRateLimiter(options.rateLimit),
+        createRateLimiter(options.rateLimit, options.rateLimitStore),
         express.json({ limit: options.bodyLimit }),
         createLogsRouter(sink, options.maxBatchSize),
     );
