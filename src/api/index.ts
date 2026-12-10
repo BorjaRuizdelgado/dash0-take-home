@@ -1,5 +1,5 @@
 // Must stay the FIRST import: it starts OpenTelemetry before express/http/ioredis are loaded. Do not reorder.
-import { telemetry } from '../shared/instrument';
+import { telemetry } from './instrument';
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import { Queue } from 'bullmq';
