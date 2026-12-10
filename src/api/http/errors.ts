@@ -1,6 +1,9 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
-import { QueueUnavailableError } from '../queue/errors';
+import { QueueFullError, QueueUnavailableError } from '../queue/errors';
 import { log } from '../../shared/log';
+
+// Clients retry a full queue after this many seconds. A fixed hint, not a drain-time estimate.
+export const QUEUE_FULL_RETRY_AFTER_SECONDS = 5;
 
 export const notFoundHandler: RequestHandler = (req, res) => {
     res.status(404).json({ error: `Not found: ${req.method} ${req.path}` });
@@ -19,6 +22,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     if (err instanceof QueueUnavailableError) {
         log('error', 'Request failed', { status: 503, error: err.message }, process.stderr);
         res.status(503).json({ error: 'Queue unavailable' });
+        return;
+    }
+    if (err instanceof QueueFullError) {
+        res.set('Retry-After', String(QUEUE_FULL_RETRY_AFTER_SECONDS)).status(503).json({ error: 'Queue full' });
         return;
     }
     const status = statusOf(err);

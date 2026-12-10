@@ -28,11 +28,11 @@
 
 ## 5. Queue-full backpressure
 
-- [ ] 5.1 Add `QueueFullError` to `src/api/queue/errors.ts`. In `errorHandler`, map it to `503`, `{"error":"Queue full"}` and `Retry-After: 5`, and verify it with a case in `src/api/http/errors.test.ts`
-- [ ] 5.2 Change `createQueueSink(queue, { maxDepth })` to check `getWaitingCount()` before `addBulk`: throw `QueueFullError` at or above the limit, skip the check when `maxDepth` is 0, and turn a failed count into `QueueUnavailableError`. Extend `queueSink.test.ts` for each case, including that `addBulk` is not called when the queue is full, and verify the tests pass
-- [ ] 5.3 Pass `config.maxQueueDepth` from `src/api/index.ts`, add `MAX_QUEUE_DEPTH: ${MAX_QUEUE_DEPTH:-10000}` to the api service in `docker-compose.yml`, and add a router-level test showing an invalid batch gets `400` while the queue is full
-- [ ] 5.4 Verify end to end: `make down && MAX_QUEUE_DEPTH=1 make up`, stop the worker, post two batches, and check that the second gets `503` with `Retry-After`
-- [ ] 5.5 Document backpressure in the README ("Queue and worker") and add its non-atomic overshoot to `docs/known-issues.md`
+- [x] 5.1 Add `QueueFullError` to `src/api/queue/errors.ts`. In `errorHandler`, map it to `503`, `{"error":"Queue full"}` and `Retry-After: 5`, and verify it with a case in `src/api/http/errors.test.ts`
+- [x] 5.2 Change `createQueueSink(queue, { maxDepth })` to check `getWaitingCount()` before `addBulk`: throw `QueueFullError` at or above the limit, skip the check when `maxDepth` is 0, and turn a failed count into `QueueUnavailableError`. Extend `queueSink.test.ts` for each case, including that `addBulk` is not called when the queue is full, and verify the tests pass
+- [x] 5.3 Pass `config.maxQueueDepth` from `src/api/index.ts`, add `MAX_QUEUE_DEPTH: ${MAX_QUEUE_DEPTH:-10000}` to the api service in `docker-compose.yml`, and add a router-level test showing an invalid batch gets `400` while the queue is full
+- [x] 5.4 Verify end to end: `make down && MAX_QUEUE_DEPTH=1 make up`, stop the worker, post two batches, and check that the second gets `503` with `Retry-After`
+- [x] 5.5 Document backpressure in the README ("Queue and worker") and add its non-atomic overshoot to `docs/known-issues.md`
 
 ## 6. API clean shutdown
 

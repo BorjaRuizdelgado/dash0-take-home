@@ -23,14 +23,14 @@ interface QueueResources {
     redis: IORedis;
 }
 
-function createQueueResources(redisUrl: string): QueueResources {
+function createQueueResources(redisUrl: string, maxQueueDepth: number): QueueResources {
     // enableOfflineQueue: false makes commands fail fast while Redis is down, so enqueue returns 503 instead of hanging.
     const redis = new IORedis(redisUrl, { maxRetriesPerRequest: null, enableOfflineQueue: false });
     const queue = new Queue<LogRecord>(LOG_QUEUE_NAME, { connection: redis, telemetry: createQueueTelemetry() });
     queue.on('error', (err) => {
         log('error', `Queue error: ${err.message}`, {}, process.stderr);
     });
-    return { sink: createQueueSink(queue), queue, redis };
+    return { sink: createQueueSink(queue, { maxDepth: maxQueueDepth }), queue, redis };
 }
 
 // Resolves once the client is ready. Rejects on its first 'error' (fail fast) or after the timeout.
@@ -60,7 +60,7 @@ async function waitForRedisOrExit(redis: IORedis): Promise<void> {
 
 async function main(): Promise<void> {
     const config = loadApiConfig();
-    const queueResources = config.redisUrl ? createQueueResources(config.redisUrl) : undefined;
+    const queueResources = config.redisUrl ? createQueueResources(config.redisUrl, config.maxQueueDepth) : undefined;
     if (queueResources) {
         // The rate-limit store is built on this client, and express-rate-limit loads its scripts at startup,
         // so the client must be ready before createApp runs.

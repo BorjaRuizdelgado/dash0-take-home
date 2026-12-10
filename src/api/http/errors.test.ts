@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import { createMemoryKeyStore } from '../auth/keyStore';
 import type { LogSink } from '../logs/sink';
-import { QueueUnavailableError } from '../queue/errors';
+import { QueueFullError, QueueUnavailableError } from '../queue/errors';
 
 const AUTH = 'Bearer dev-key-change-me';
 const keyStore = createMemoryKeyStore([{ id: 'demo', key: 'dev-key-change-me' }]);
@@ -60,6 +60,18 @@ describe('server-side failure logging', () => {
             status: 503,
             error: 'Queue unavailable',
         });
+    });
+
+    it('returns 503 with Retry-After for a QueueFullError without writing a log line', async () => {
+        const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+        const app = setup(1024 * 1024, failingSink(new QueueFullError('Queue full')));
+
+        const res = await request(app).post('/logs/json').set('Authorization', AUTH).send(VALID_BATCH);
+
+        expect(res.status).toBe(503);
+        expect(res.headers['retry-after']).toBe('5');
+        expect(res.body).toEqual({ error: 'Queue full' });
+        expect(write).not.toHaveBeenCalled();
     });
 
     it('does not write a log line for 4xx responses', async () => {
