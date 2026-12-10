@@ -51,7 +51,7 @@
 ## 9. API Redis command timeout
 
 - [x] 9.1 Add a `REDIS_COMMAND_TIMEOUT_MS = 2000` constant and pass `commandTimeout` to the API's IORedis client in `createQueueResources` (`src/api/index.ts`), leaving the worker's client unchanged. Extend `queueSink.test.ts` to show that a rejected `addBulk` or `getWaitingCount` (simulated timeout) becomes `QueueUnavailableError`, and verify the tests pass
-- [x] 9.2 Add a Redis-gated integration test (it runs under `make test-integration`): a client with `commandTimeout` against a Redis blocked by `CLIENT PAUSE 4000 ALL`. Show that a valid batch through `createApp` with the real queue sink and Redis rate-limit store answers `503` JSON within 5 s, and `202` once the pause ends
+- [x] 9.2 Add a Redis-gated integration test (it runs under `make test-integration`): a client with `commandTimeout` against a Redis blocked by `CLIENT PAUSE 4000 ALL`. Show that a valid batch through `createApp` with the real queue sink and Redis rate-limit store answers `503` JSON within 5 s, and `202` once the pause ends (implemented with a 6000 ms pause: at 4000 ms the depth check's 2 s timeout can fire just after the pause ends, which made the test flaky)
 - [x] 9.3 Update the README's Redis notes and the "Redis is a single point of failure" entry in `docs/known-issues.md` to say a Redis that does not answer gives `503` within about 2–4 s
 
 ## 10. API Redis spans
