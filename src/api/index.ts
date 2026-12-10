@@ -7,7 +7,7 @@ import { createMemoryKeyStore } from './auth/keyStore';
 import { config } from './config';
 import type { LogRecord } from '../shared/logRecord';
 import { stdoutSink, type LogSink } from './logs/sink';
-import { LOG_QUEUE_NAME } from '../shared/queue';
+import { createQueueTelemetry, LOG_QUEUE_NAME } from '../shared/queue';
 import { shutdownTelemetry } from '../shared/telemetry';
 import { createQueueSink } from './queue/queueSink';
 
@@ -24,7 +24,7 @@ interface QueueResources {
 function createQueueResources(redisUrl: string): QueueResources {
     // enableOfflineQueue: false makes commands fail fast while Redis is down, so enqueue returns 503 instead of hanging.
     const redis = new IORedis(redisUrl, { maxRetriesPerRequest: null, enableOfflineQueue: false });
-    const queue = new Queue<LogRecord>(LOG_QUEUE_NAME, { connection: redis });
+    const queue = new Queue<LogRecord>(LOG_QUEUE_NAME, { connection: redis, telemetry: createQueueTelemetry() });
     queue.on('error', (err) => {
         log('error', `Queue error: ${err.message}`, process.stderr);
     });

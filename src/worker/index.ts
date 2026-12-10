@@ -4,7 +4,7 @@ import IORedis from 'ioredis';
 import { Worker } from 'bullmq';
 import { config } from './config';
 import type { LogRecord } from '../shared/logRecord';
-import { LOG_QUEUE_NAME } from '../shared/queue';
+import { createQueueTelemetry, LOG_QUEUE_NAME } from '../shared/queue';
 import { shutdownTelemetry } from '../shared/telemetry';
 import { createProcessor } from './processor';
 
@@ -22,6 +22,7 @@ const connection = new IORedis(config.redisUrl, { maxRetriesPerRequest: null });
 const worker = new Worker<LogRecord>(LOG_QUEUE_NAME, createProcessor(), {
     connection,
     concurrency: config.concurrency,
+    telemetry: createQueueTelemetry(),
 });
 
 // Handled so that transient Redis errors do not crash the process.
