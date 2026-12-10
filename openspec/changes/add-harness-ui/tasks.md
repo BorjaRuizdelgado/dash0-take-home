@@ -6,7 +6,7 @@
 
 ## 2. UI server
 
-- [ ] 2.1 Create `harness/ui/server.ts` with `createHarnessUiServer()` (plain `node:http`) serving `GET /`, `GET /api/scenarios` and `POST /api/run` as in design.md, reusing `selectScenarios`, `runScenarios` and `summarize`; unknown scenario → `400` with known names; a `require.main` block listens on `127.0.0.1:${HARNESS_UI_PORT ?? 4000}` and prints the URL. Verify `pnpm lint` and `pnpm typecheck` pass.
+- [x] 2.1 Create `harness/ui/server.ts` with `createHarnessUiServer()` (plain `node:http`) serving `GET /`, `GET /api/scenarios` and `POST /api/run` as in design.md, reusing `selectScenarios`, `runScenarios` and `summarize`; unknown scenario → `400` with known names; a `require.main` block listens on `127.0.0.1:${HARNESS_UI_PORT ?? 4000}` and prints the URL. Verify `pnpm lint` and `pnpm typecheck` pass.
 - [ ] 2.2 Add `harness/ui/server.test.ts`: start the UI server and `createApp()` on ephemeral ports; check `GET /api/scenarios` lists every scenario with defaults, `POST /api/run` with one `name` returns one passing result, an unknown name returns `400`, and an unreachable base URL returns a failed result with an error. Verify `pnpm test` passes.
 
 ## 3. Page
