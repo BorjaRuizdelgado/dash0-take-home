@@ -46,7 +46,7 @@
 
 ## 8. Startup log known issue
 
-- [ ] 8.1 Run `make up` and check `docker compose logs api | grep "Server started"`. If the line is there, remove the "Startup log line" entry from `docs/known-issues.md`. If it is not, find the cause (for example, output buffering or the telemetry startup order), fix it, and verify the line appears
+- [x] 8.1 Run `make up` and check `docker compose logs api | grep "Server started"`. If the line is there, remove the "Startup log line" entry from `docs/known-issues.md`. If it is not, find the cause (for example, output buffering or the telemetry startup order), fix it, and verify the line appears
 
 ## 9. API Redis command timeout
 
