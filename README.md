@@ -53,9 +53,22 @@ Send a batch through the load balancer:
 
 ```sh
 curl -X POST http://localhost:8080/logs/json \
+  -H 'Authorization: Bearer dev-key-change-me' \
   -H 'content-type: application/json' \
   -d '[{"timestamp":"2024-11-01T12:00:00Z","level":"info","message":"hello"}]'
 ```
+
+## Authentication and rate limiting
+
+`/logs/*` requires `Authorization: Bearer <api-key>`; a missing, malformed or unknown key gets `401` before the body is parsed. Each key is limited to 10 requests per second (fixed window); excess requests get `429` with a `Retry-After` header. Unauthenticated requests never count against a limit. Limits are in memory and per process, and the fixed window allows up to 2x the limit across a window edge. With `make scale` the limit applies per replica (see [known issues](docs/known-issues.md)).
+
+Keys and the limit live in `config/service.json` (override the path with `CONFIG_FILE`; the service refuses to start if it is invalid):
+
+```json
+{ "rateLimit": { "limit": 10, "windowMs": 1000 }, "apiKeys": [{ "id": "demo", "key": "dev-key-change-me" }] }
+```
+
+The committed `dev-key-change-me` is a development key so `make up` and `make harness` work with no setup; mount your own file in real deployments. Keys are looked up through the `KeyStore` interface (`src/auth/keyStore.ts`), so the in-memory store can be swapped.
 
 ## Request harness
 
@@ -65,6 +78,7 @@ curl -X POST http://localhost:8080/logs/json \
 make harness                                  # all scenarios against http://localhost:8080 (after make up)
 make harness SCENARIO="empty array"           # one scenario by name
 BASE_URL=http://localhost:3003 make harness   # any other base URL (e.g. make dev)
+API_KEY=my-key make harness                   # key to send (default: the dev key)
 ```
 
 Scenarios are data in `harness/scenarios.ts`. To add one, append an entry to the `scenarios` array:
@@ -75,4 +89,4 @@ jsonPost('batch of two', [record(), record({ level: 'error' })], 202),
 
 Each entry has a unique `name`, a `request` (`method`, `path`, optional `headers`, and a raw `body` string) and an `expectStatus`. Use `JSON.stringify` for JSON bodies, or pass a raw string to send malformed JSON. The runner in `harness/run.ts` does not change when scenarios are added. `harness/integration.test.ts` runs every scenario against `createApp()` on an ephemeral port, so `make check` covers new scenarios too.
 
-Planned scenarios from later changes (missing or invalid API key expecting `401`, and a rate-limit burst expecting `429`) will use the same format. Bursts will need an optional repeat count on the request, which the runner does not support yet.
+Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` or its own `Authorization` header. A request can set `repeat: N` to send N times in a row and compare only the last status; the burst scenario uses this to expect `429`. The runner pauses briefly between scenarios, and waits out the rate-limit window before a burst, so earlier scenarios are not throttled. Under `make scale` the burst scenario fails, because the limit is per replica.

@@ -5,3 +5,4 @@
 - **Rate limit is per replica:** the limiter is in memory, so with `make scale N=3` a key can send up to N× the configured limit through nginx. Hashing the upstream on `Authorization` (`hash $http_authorization consistent` with `server api:3003 resolve`) was tried on nginx 1.27.5: with `resolve` requests still rotate across replicas (a static peer list does stick). A shared store (e.g. Redis) or a static, regenerated peer list would fix it.
 - **pnpm version:** the repo needs pnpm 9 but `packageManager` is not pinned, so a newer global pnpm may be picked up (use `PNPM="corepack pnpm@9"`).
 - **Startup log line:** the JSON "Server started" line from PR 1 was never observed at runtime.
+- **Harness burst under scale:** with `make scale N=3`, the `rate limit burst` scenario fails (expects 429, gets 202) because the limit is per replica and nginx does not pin a key to one replica.
