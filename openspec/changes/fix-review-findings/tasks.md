@@ -56,10 +56,10 @@
 
 ## 10. API Redis spans
 
-- [ ] 10.1 Add a `{ redisSpans }` option to `startTelemetry` in `src/shared/telemetry.ts` that controls whether `IORedisInstrumentation` is registered. Extend `telemetry.test.ts` for both values and verify the tests pass
-- [ ] 10.2 Replace `src/shared/instrument.ts` with `src/api/instrument.ts` (`redisSpans: false`) and `src/worker/instrument.ts` (`redisSpans: true`), keep each as the first import of its entrypoint with the existing ordering comment, and verify `make lint typecheck` passes
-- [ ] 10.3 Extend `src/worker/tracing.integration.test.ts` (Redis-gated) to show that a request enqueuing 50 records records no ioredis spans in the API, still has exactly one `addBulk` producer span, and its worker job spans still join the trace. Verify with `make test-integration`
-- [ ] 10.4 Update `docs/observability.md`: ioredis spans come from the worker only, and the first-import rule now names the two per-service instrument modules
+- [x] 10.1 Add a `{ redisSpans }` option to `startTelemetry` in `src/shared/telemetry.ts` that controls whether `IORedisInstrumentation` is registered. Extend `telemetry.test.ts` for both values and verify the tests pass
+- [x] 10.2 Replace `src/shared/instrument.ts` with `src/api/instrument.ts` (`redisSpans: false`) and `src/worker/instrument.ts` (`redisSpans: true`), keep each as the first import of its entrypoint with the existing ordering comment, and verify `make lint typecheck` passes
+- [x] 10.3 Extend `src/worker/tracing.integration.test.ts` (Redis-gated) to show that a request enqueuing 50 records records no ioredis spans in the API, still has exactly one `addBulk` producer span, and its worker job spans still join the trace. Verify with `make test-integration`
+- [x] 10.4 Update `docs/observability.md`: ioredis spans come from the worker only, and the first-import rule now names the two per-service instrument modules
 
 ## 11. Partial enqueue documentation
 
