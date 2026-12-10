@@ -6,7 +6,7 @@ Each numbered group is one PR, stacked in order on the plan-update PR. Every PR 
 
 - [x] 1.1 Add `rate-limit-redis`; add `src/api/rate-limit/redisStore.ts` (`createRedisStore(client)`: a `RedisStore` over the given `ioredis` client's `call`; does not connect or close it)
 - [x] 1.2 Extend `createRateLimiter` with an optional `store`, `passOnStoreError: true` and a JSON `logger` (via `shared/log`); add optional `rateLimitStore` to `AppOptions`; in `src/api/index.ts`, when `REDIS_URL` is set, wait for the shared `ioredis` client to be ready (with a timeout) before building the store and listening, and exit non-zero with a JSON error if it cannot connect
-- [ ] 1.3 Tests: two `createApp` instances sharing one counter limit a split burst at `limit` total; a store whose `increment` rejects still yields `202` and logs a JSON error; existing limiter tests unchanged; a `REDIS_URL`-gated integration test checks the split burst against real Redis with two `createRedisStore` instances
+- [x] 1.3 Tests: two `createApp` instances sharing one counter limit a split burst at `limit` total; a store whose `increment` rejects still yields `202` and logs a JSON error; existing limiter tests unchanged; a `REDIS_URL`-gated integration test checks the split burst against real Redis with two `createRedisStore` instances
 
 ## 2. PR – Verification and docs
 
