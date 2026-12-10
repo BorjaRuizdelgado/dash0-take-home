@@ -90,3 +90,41 @@ jsonPost('batch of two', [record(), record({ level: 'error' })], 202),
 Each entry has a unique `name`, a `request` (`method`, `path`, optional `headers`, and a raw `body` string) and an `expectStatus`. Use `JSON.stringify` for JSON bodies, or pass a raw string to send malformed JSON. The runner in `harness/run.ts` does not change when scenarios are added. `harness/integration.test.ts` runs every scenario against `createApp()` on an ephemeral port, so `make check` covers new scenarios too.
 
 Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` or its own `Authorization` header. A request can set `repeat: N` to send N times in a row and compare only the last status; the burst scenario uses this to expect `429`. The runner pauses briefly between scenarios, and waits out the rate-limit window before a burst, so earlier scenarios are not throttled. Under `make scale` the burst scenario fails, because the limit is per replica.
+
+## Queue and worker
+
+- The API validates each batch, enqueues one BullMQ job per record on Redis, and answers `202` only after the enqueue succeeds. If Redis is unreachable it answers `503`.
+- A separate worker service pulls jobs, waits a random 1–5 s, and prints each record as a JSON line to STDOUT.
+- Both scale horizontally: `docker compose up -d --scale worker=N` for workers, `make scale N=3` for API replicas.
+
+| Variable | Service | Default | Purpose |
+| --- | --- | --- | --- |
+| `REDIS_URL` | API | unset | Set it to enable queue mode. Unset, the API prints records to STDOUT. |
+| `REDIS_URL` | worker | none | Required. The worker refuses to start without it. |
+| `WORKER_CONCURRENCY` | worker | `5` | Jobs processed in parallel per worker process. |
+
+Behaviour:
+
+- Up to 3 attempts per record, with a fixed 1 s backoff between attempts.
+- Failed jobs are kept (last 1000) in BullMQ's failed set.
+- Concurrency is 5 per worker by default.
+- The worker shuts down gracefully on `SIGTERM`.
+- A killed worker's in-flight jobs are picked up again after BullMQ's stalled-job check (about 30 s).
+
+To see it working:
+
+```sh
+make up                      # api, nginx, redis and worker in Docker
+make harness                 # post a batch of scenarios
+docker compose logs -f worker
+```
+
+On the host:
+
+```sh
+make redis                               # throwaway Redis on localhost:6379
+REDIS_URL=redis://localhost:6379 make dev  # API enqueues instead of printing
+make worker                              # worker on the host
+```
+
+The queue integration tests (`src/queue/queue.integration.test.ts`) run only when `REDIS_URL` is set and are skipped otherwise.
