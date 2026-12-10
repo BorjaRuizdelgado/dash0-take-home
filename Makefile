@@ -4,8 +4,9 @@
 PNPM ?= pnpm
 N ?= 3
 SCENARIO ?=
+REDIS_URL ?= redis://localhost:6379
 
-.PHONY: help install dev start lint typecheck test check up down scale logs harness
+.PHONY: help install dev start lint typecheck test check up down scale logs harness redis worker
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-12s %s\n", $$1, $$2}'
@@ -13,10 +14,10 @@ help: ## Show this help
 install: ## Install dependencies (frozen lockfile)
 	$(PNPM) install --frozen-lockfile
 
-dev: ## Run the service in watch mode on the host (port 3003)
+dev: ## Run the service in watch mode on the host (port 3003; set REDIS_URL to enqueue instead of printing)
 	$(PNPM) dev
 
-start: ## Build and run the compiled service on the host (port 3003)
+start: ## Build and run the compiled service on the host (port 3003; set REDIS_URL to enqueue instead of printing)
 	$(PNPM) build
 	node dist/index.js
 
@@ -45,3 +46,9 @@ logs: ## Follow compose logs (Ctrl-C to stop)
 
 harness: ## Run the request harness (BASE_URL, API_KEY, SCENARIO=<name>; defaults localhost:8080 and the dev key)
 	$(PNPM) harness "$(SCENARIO)"
+
+redis: ## Run a throwaway Redis on localhost:6379 for host runs
+	docker run --rm -d --name log-service-redis -p 6379:6379 redis:7-alpine
+
+worker: ## Run the queue worker on the host (needs REDIS_URL, e.g. make redis first)
+	REDIS_URL=$(REDIS_URL) $(PNPM) worker
