@@ -19,7 +19,7 @@ Each numbered group is one PR, merged in order. Every PR must leave `make check`
 
 ## 3. PR 8 – Harness, Makefile and docs
 
-- [ ] 3.1 Extend `harness/scenarios.ts`/`run.ts`: optional `repeat`, `Authorization` from `API_KEY` (default dev key), opt-out for no-auth scenarios; unit tests for new logic
+- [x] 3.1 Extend `harness/scenarios.ts`/`run.ts`: optional `repeat`, `Authorization` from `API_KEY` (default dev key), opt-out for no-auth scenarios; unit tests for new logic
 - [ ] 3.2 Add scenarios: missing key → 401, invalid key → 401, valid key → 202, burst → 429; existing scenarios authenticated; integration test runs all against `createApp()` with a small limit
 - [ ] 3.3 Makefile: `harness` passes `API_KEY`/`BASE_URL` through; verify `make up && make harness` and `make scale N=3 && make harness`
 - [ ] 3.4 README: short auth, rate limit, config file and harness-key sections; update `docs/known-issues.md`; remove the "planned scenarios" paragraph
