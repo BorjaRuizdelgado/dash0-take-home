@@ -136,3 +136,10 @@ Checked on 2026-12-10 with `make scale N=3 W=2` and `make harness`, exporting th
 - **Traces:** a single trace starts at `POST /logs/json` (`log-api`) and contains the Express middleware spans, the BullMQ `addBulk` producer span, and the worker's `process` and `log.process` spans (`log-worker`). `log.process` carries `log.level`, `queue.depth` and `worker.retry_count`; `log.service` was absent for records without `meta.service` (it now defaults to `unknown`, and `worker.concurrency` and `worker.in_flight` were added after this check).
 - **App metrics:** `records.accepted` and `queue.depth` (one series per API replica), `job.duration` (per worker and `log.level`), and `http.server.request.duration`. `jobs.failed` only appears after a job fails (use the `simulated failure` harness scenario or `WORKER_FAILURE_RATE`).
 - **Infra metrics:** `container.*` from `docker_stats` and `redis.*` from the Redis receiver.
+
+Failure simulation, checked on 2026-12-10 with `WORKER_FAILURE_RATE=0.3 make up`, `make harness` and one extra batch of 30 records:
+
+- **Spans:** 111 `log.process` spans in Dash0, 74 `UNSET` and 37 `ERROR`, each error with an exception event. 3 errors came from `meta.simulateFailure` and 34 from the failure rate. Spans with `worker.retry_count` 1 and 2 are present.
+- **Forced failure:** the `simulated failure` record (`log.service=harness`) has three `ERROR` spans in one trace, with `worker.retry_count` 0, 1 and 2, and ends in BullMQ's failed set.
+- **Attributes:** records without `meta.service` show `log.service=unknown`; `worker.concurrency=5` and `worker.in_flight` reaches 5.
+- **Metrics:** `records.accepted` 78, `jobs.processed` 74, `jobs.failed` 37 and `jobs.in_flight` 0 once the queue drained. 74 + 4 jobs left in the failed set = 78.
