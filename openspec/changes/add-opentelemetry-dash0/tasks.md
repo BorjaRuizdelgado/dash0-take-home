@@ -27,4 +27,4 @@ Each group is one PR, in order.
 
 - [ ] 4.1 Add `docker_stats` and `redis` receivers to the collector (socket mounted read-only); verify container and Redis metrics in Dash0
 - [x] 4.2 Add "Kubernetes/Istio follow-up" note (Dash0 operator for pod status) to `docs/observability.md` and update `docs/known-issues.md` (remove "No tracing or metrics yet")
-- [ ] 4.3 Update README and Makefile help (`make help` lists new targets); verify `make check` and the harness still pass
+- [x] 4.3 Update README and Makefile help (`make help` lists new targets); verify `make check` and the harness still pass

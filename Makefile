@@ -12,7 +12,7 @@ OTELCOL_IMAGE ?= otel/opentelemetry-collector-contrib:0.116.1
 .PHONY: help install dev start lint typecheck test check up down scale logs harness redis worker otel-validate
 
 help: ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
 
 install: ## Install dependencies (frozen lockfile)
 	$(PNPM) install --frozen-lockfile
@@ -35,7 +35,7 @@ test: ## Run the test suite once
 
 check: lint typecheck test ## Run lint, typecheck and tests
 
-up: ## Build and start api + nginx in the background (http://localhost:8080)
+up: ## Build and start api, worker, redis, otel-collector and nginx in the background (http://localhost:8080)
 	docker compose up -d --build
 
 down: ## Stop and remove the compose stack
