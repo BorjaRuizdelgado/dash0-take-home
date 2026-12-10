@@ -10,11 +10,8 @@ import { stdoutSink, type LogSink } from './logs/sink';
 import { createQueueTelemetry, LOG_QUEUE_NAME } from '../shared/queue';
 import { observeQueueDepth } from '../shared/metrics';
 import { shutdownTelemetry } from '../shared/telemetry';
+import { log } from '../shared/log';
 import { createQueueSink } from './queue/queueSink';
-
-function log(level: 'info' | 'error', message: string, stream: NodeJS.WriteStream = process.stdout): void {
-    stream.write(JSON.stringify({ level, message }) + '\n');
-}
 
 interface QueueResources {
     sink: LogSink;
@@ -27,7 +24,7 @@ function createQueueResources(redisUrl: string): QueueResources {
     const redis = new IORedis(redisUrl, { maxRetriesPerRequest: null, enableOfflineQueue: false });
     const queue = new Queue<LogRecord>(LOG_QUEUE_NAME, { connection: redis, telemetry: createQueueTelemetry() });
     queue.on('error', (err) => {
-        log('error', `Queue error: ${err.message}`, process.stderr);
+        log('error', `Queue error: ${err.message}`, {}, process.stderr);
     });
     return { sink: createQueueSink(queue), queue, redis };
 }
@@ -43,9 +40,7 @@ const sinkMode = queueResources ? 'queue' : 'stdout';
 const app = createApp(sink, { ...config, keyStore });
 
 const server = app.listen(config.port, () => {
-    process.stdout.write(
-        JSON.stringify({ level: 'info', message: 'Server started', port: config.port, sink: sinkMode }) + '\n',
-    );
+    log('info', 'Server started', { port: config.port, sink: sinkMode });
 });
 
 async function shutdown(signal: string): Promise<void> {
@@ -55,7 +50,12 @@ async function shutdown(signal: string): Promise<void> {
         try {
             await queueResources.queue.close();
         } catch (err) {
-            log('error', `Failed to close queue: ${err instanceof Error ? err.message : String(err)}`, process.stderr);
+            log(
+                'error',
+                `Failed to close queue: ${err instanceof Error ? err.message : String(err)}`,
+                {},
+                process.stderr,
+            );
         }
         queueResources.redis.disconnect();
     }

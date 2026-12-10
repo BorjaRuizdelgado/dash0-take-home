@@ -6,14 +6,11 @@ import { config } from './config';
 import type { LogRecord } from '../shared/logRecord';
 import { createQueueTelemetry, LOG_QUEUE_NAME } from '../shared/queue';
 import { shutdownTelemetry } from '../shared/telemetry';
+import { log } from '../shared/log';
 import { createProcessor } from './processor';
 
-function log(level: 'info' | 'error', message: string, stream: NodeJS.WriteStream = process.stdout): void {
-    stream.write(JSON.stringify({ level, message }) + '\n');
-}
-
 if (!config.redisUrl) {
-    log('error', 'REDIS_URL is required to run the worker', process.stderr);
+    log('error', 'REDIS_URL is required to run the worker', {}, process.stderr);
     process.exit(1);
 }
 
@@ -33,24 +30,23 @@ const worker = new Worker<LogRecord>(
 
 // Handled so that transient Redis errors do not crash the process.
 worker.on('error', (err) => {
-    log('error', `Worker error: ${err.message}`, process.stderr);
+    log('error', `Worker error: ${err.message}`, {}, process.stderr);
 });
 
 depthQueue.on('error', (err) => {
-    log('error', `Queue error: ${err.message}`, process.stderr);
+    log('error', `Queue error: ${err.message}`, {}, process.stderr);
 });
 
 worker.on('failed', (job, err) => {
     log(
         'error',
         `Job failed: ${JSON.stringify({ jobId: job?.id, attemptsMade: job?.attemptsMade, err: err.message })}`,
+        {},
         process.stderr,
     );
 });
 
-process.stdout.write(
-    JSON.stringify({ level: 'info', message: 'Worker started', concurrency: config.concurrency }) + '\n',
-);
+log('info', 'Worker started', { concurrency: config.concurrency });
 
 let shuttingDown = false;
 
@@ -65,7 +61,12 @@ async function shutdown(signal: string): Promise<void> {
         await worker.close();
         await depthQueue.close();
     } catch (err) {
-        log('error', `Failed to close worker: ${err instanceof Error ? err.message : String(err)}`, process.stderr);
+        log(
+            'error',
+            `Failed to close worker: ${err instanceof Error ? err.message : String(err)}`,
+            {},
+            process.stderr,
+        );
     }
     connection.disconnect();
     await shutdownTelemetry(telemetry);
