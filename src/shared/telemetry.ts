@@ -5,6 +5,7 @@ import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
 import { IORedisInstrumentation } from '@opentelemetry/instrumentation-ioredis';
 import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
 import { NodeSDK } from '@opentelemetry/sdk-node';
+import { MessagingSemconvExporter } from './messagingSemconv';
 
 // Any of these being set turns telemetry on. Everything else (endpoint, headers, service name) is read by the
 // exporters and NodeSDK from the standard OTEL_* environment variables.
@@ -36,7 +37,7 @@ export function startTelemetry(env: NodeJS.ProcessEnv = process.env): NodeSDK | 
 
     try {
         const sdk = new NodeSDK({
-            traceExporter: new OTLPTraceExporter(),
+            traceExporter: new MessagingSemconvExporter(new OTLPTraceExporter()),
             metricReaders: [new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter() })],
             instrumentations: [new HttpInstrumentation(), new ExpressInstrumentation(), new IORedisInstrumentation()],
         });

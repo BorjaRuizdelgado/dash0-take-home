@@ -5,6 +5,7 @@ The API and the worker emit OpenTelemetry traces. A single trace follows a reque
 ## What is emitted
 
 - **Trace across API, queue and worker.** `bullmq-otel` propagates the trace context inside the job, so the worker's spans join the API request's trace.
+- **Messaging attributes on BullMQ spans.** The PRODUCER (`addBulk`) and CONSUMER (`process`) spans also carry the OpenTelemetry messaging conventions: `messaging.system` (`bullmq`), `messaging.destination.name` (the queue), `messaging.operation.type` (`send` or `process`), `messaging.operation.name`, and `messaging.batch.message_count` for bulk adds. This lets backends draw the queue as a messaging hop instead of a direct API-to-worker call.
 - **HTTP, Express and ioredis spans** from the targeted OpenTelemetry instrumentations (not the full auto-instrumentation bundle).
 - **`log.process` span** per record in the worker, with attributes:
   - `log.level` (always set)
