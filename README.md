@@ -99,9 +99,11 @@ Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` o
 
 ### Harness UI
 
-`make harness-ui` (or `pnpm harness:ui`) serves a page on http://127.0.0.1:4000 that lists every scenario. "Run all" runs the whole set, and each row has its own Run button. Each result shows pass or fail, the expected and actual status, and the error (for example `fetch failed (ECONNREFUSED)` when nothing is listening). A summary above the table shows the passed and failed counts and the duration. The port is set with `HARNESS_UI_PORT` (default 4000). `BASE_URL` and `API_KEY` prefill the page's fields (defaults `http://localhost:8080` and the dev key); both can be edited on the page for each run.
+`make harness-ui` (or `pnpm harness:ui`) serves a page on http://127.0.0.1:4000 that lists every scenario. "Run all" runs the whole set, and each row has its own Run button. Each result shows pass or fail, the expected and actual status, and the error (for example `fetch failed (ECONNREFUSED)` when nothing is listening). A summary above the table shows the passed and failed counts and the duration. The port is set with `HARNESS_UI_PORT` (default 4000). `BASE_URL` and `API_KEY` prefill the page's fields (defaults `http://localhost:8080` and the dev key); both can be edited on the page for each run. Each row can be expanded (or use "Expand all") to show its request as raw HTTP: method and full URL, headers including `Authorization` from the API key field, and the body. JSON bodies are pretty-printed, and bodies over 2 KB are cut. The view follows edits to the base URL and API key.
 
 It uses the same scenarios, pacing and pass/fail rules as `make harness`. A full run takes a few seconds, and the page shows results when it finishes (no streaming).
+
+"Keep sending" repeats the full scenario run every N seconds (the "Every (s)" field, default 5, range 1-600) so telemetry keeps flowing to Dash0 or the local collector without clicking. It is useful for watching traces, metrics and logs arrive. The loop runs in the UI server, not the browser tab, so it keeps going when the page is in a background tab or closed; reloading the page shows the running loop and its latest results. Stop ends it after the current run finishes, and stopping `make harness-ui` also stops it. While it is on, manual runs are refused with 409, so the two never overlap and trip the rate limit.
 
 Local only: the server binds to 127.0.0.1, has no auth, and sends requests to whatever base URL is typed in. It is a dev tool and is not part of the Docker compose stack.
 
