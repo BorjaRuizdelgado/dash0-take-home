@@ -7,12 +7,16 @@ export interface ScenarioRequest {
     headers?: Record<string, string>;
     /** Raw request body, already serialised (lets a scenario send invalid JSON). */
     body?: string;
+    /** Number of sequential sends (default 1). Only the final response status is compared. */
+    repeat?: number;
 }
 
 export interface Scenario {
     name: string;
     request: ScenarioRequest;
     expectStatus: number;
+    /** Send `Authorization` with the harness API key (default true). Set false for no-auth scenarios. */
+    auth?: boolean;
 }
 
 /** Must exceed the service's default body limit (config.bodyLimit, 1 MB). */
