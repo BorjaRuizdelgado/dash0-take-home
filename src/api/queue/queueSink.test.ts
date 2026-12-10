@@ -60,6 +60,18 @@ describe('createQueueSink', () => {
         expect(err).toBeInstanceOf(QueueUnavailableError);
         expect((err as QueueUnavailableError).cause).toBe(original);
     });
+
+    it('turns a timed-out addBulk into QueueUnavailableError', async () => {
+        const { queue, addBulk } = stubQueue();
+        const original = new Error('Command timed out');
+        addBulk.mockRejectedValue(original);
+        const sink = createQueueSink(queue, { maxDepth: 0 });
+
+        const err = await sink.push(records).catch((e: unknown) => e);
+
+        expect(err).toBeInstanceOf(QueueUnavailableError);
+        expect((err as QueueUnavailableError).cause).toBe(original);
+    });
 });
 
 describe('createQueueSink backpressure', () => {
@@ -105,9 +117,9 @@ describe('createQueueSink backpressure', () => {
         expect(addBulk).toHaveBeenCalledTimes(1);
     });
 
-    it('turns a failed depth count into QueueUnavailableError without calling addBulk', async () => {
+    it('turns a timed-out depth count into QueueUnavailableError without calling addBulk', async () => {
         const { queue, addBulk, getWaitingCount } = stubQueue();
-        const original = new Error('timed out');
+        const original = new Error('Command timed out');
         getWaitingCount.mockRejectedValue(original);
         const sink = createQueueSink(queue, { maxDepth: 5 });
 

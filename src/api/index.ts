@@ -18,6 +18,8 @@ import { createRedisStore } from './rate-limit/redisStore';
 import { closeServer, SHUTDOWN_TIMEOUT_MS } from './shutdown';
 
 const REDIS_READY_TIMEOUT_MS = 10_000;
+// A Redis command that gets no reply within this time rejects, so the request answers 503 instead of hanging.
+const REDIS_COMMAND_TIMEOUT_MS = 2_000;
 
 interface QueueResources {
     sink: LogSink;
@@ -27,7 +29,11 @@ interface QueueResources {
 
 function createQueueResources(redisUrl: string, maxQueueDepth: number): QueueResources {
     // enableOfflineQueue: false makes commands fail fast while Redis is down, so enqueue returns 503 instead of hanging.
-    const redis = new IORedis(redisUrl, { maxRetriesPerRequest: null, enableOfflineQueue: false });
+    const redis = new IORedis(redisUrl, {
+        maxRetriesPerRequest: null,
+        enableOfflineQueue: false,
+        commandTimeout: REDIS_COMMAND_TIMEOUT_MS,
+    });
     const queue = new Queue<LogRecord>(LOG_QUEUE_NAME, { connection: redis, telemetry: createQueueTelemetry() });
     queue.on('error', (err) => {
         log('error', `Queue error: ${err.message}`, {}, process.stderr);
