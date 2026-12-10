@@ -112,3 +112,12 @@ Pod status and Istio mesh telemetry exist only on Kubernetes. This stack runs on
 - Enable Istio's OTLP telemetry (tracing provider) and point it at the collector.
 
 None of this is implemented in this repository.
+
+## Verification in Dash0
+
+Checked on 2026-12-10 with `make scale N=3 W=2` and `make harness`, exporting through `collector/dash0.yaml`:
+
+- **Services:** `log-api`, `log-worker` and `redis` (inferred dependency) appear in the service catalog.
+- **Traces:** a single trace starts at `POST /logs/json` (`log-api`) and contains the Express middleware spans, the BullMQ `addBulk` producer span, and the worker's `process` and `log.process` spans (`log-worker`). `log.process` carries `log.level`, `queue.depth` and `worker.retry_count`; `log.service` is absent for records without `meta.service`, as intended.
+- **App metrics:** `records.accepted` and `queue.depth` (one series per API replica), `job.duration` (per worker and `log.level`), and `http.server.request.duration`. `jobs.failed` only appears after a job fails.
+- **Infra metrics:** `container.*` from `docker_stats` and `redis.*` from the Redis receiver.
