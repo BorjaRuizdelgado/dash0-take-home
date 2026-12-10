@@ -35,8 +35,8 @@ The service SHALL limit authenticated requests to `/logs/*` per API key to `rate
 Harness scenarios SHALL support request headers and a repeat count. The harness SHALL send a key taken from `API_KEY` (default: the key in the committed config) and include scenarios for missing key, invalid key and a burst expecting `429`.
 
 #### Scenario: Burst scenario
-- **WHEN** a scenario repeats a request more than the limit allows
-- **THEN** it passes only if the final response has the expected status
+- **WHEN** a scenario sends more concurrent requests than the limit allows
+- **THEN** it passes only if at least one response has the expected status
 
 ### Requirement: Shared limit across replicas
 When `REDIS_URL` is configured, the per-key limit SHALL be enforced against a counter shared by all service replicas, so that N replicas together admit no more than `rateLimit.limit` requests per key per window regardless of which replica receives them. When `REDIS_URL` is not set, the service SHALL count in process memory.
