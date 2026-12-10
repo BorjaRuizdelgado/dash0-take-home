@@ -13,6 +13,29 @@ The API and the worker emit OpenTelemetry traces. A single trace follows a reque
   - `worker.retry_count` (the job's attempt number, starting at 0)
 - **Failures** are recorded on the `log.process` span as an exception event and an error status, then the job is retried or failed as before.
 
+## Metrics
+
+Custom instruments are defined in `src/shared/metrics.ts`, under the meter `log-ingestion-service`.
+
+| Name | Type | Unit | Recorded in | Attributes | Meaning |
+|---|---|---|---|---|---|
+| `records.accepted` | counter | `{record}` | API, after the sink accepts a batch (adds the batch size) | none | Records accepted and handed to the sink |
+| `queue.depth` | observable gauge | `{job}` | API, each replica | none | Jobs waiting in the log queue |
+| `job.duration` | histogram | `s` | worker, per attempt | `log.level` | Wall time to process one job |
+| `jobs.failed` | counter | `{job}` | worker, per failed attempt | `log.level` | Job attempts that failed |
+
+Notes:
+
+- Each API replica reports the global waiting count for `queue.depth`, not its own share. Aggregate it with `max`, not `sum`, or the depth is multiplied by the replica count.
+- HTTP server and ioredis metrics and spans come from the targeted instrumentations, not from this code.
+- Metrics are exported every 60 seconds by default. `OTEL_METRIC_EXPORT_INTERVAL` (milliseconds) overrides the interval.
+
+## Log correlation
+
+- Application logs written through `src/shared/log.ts` carry `trace_id` and `span_id` when they are written inside an active span.
+- The API logs 5xx responses as `Request failed` with `status` and `error` to stderr (`src/api/http/errors.ts`).
+- The processed record output of the worker and the stdout sink are product output. They are not modified by this instrumentation.
+
 ## Configuration
 
 Configuration uses only the standard `OTEL_*` environment variables. The service adds no settings of its own.
@@ -47,6 +70,12 @@ Notes:
 - To check collector output locally, or to see why an export fails, run `docker compose logs -f otel-collector`.
 - After changing either collector config, run `make otel-validate`. It validates both `collector/local.yaml` and `collector/dash0.yaml` with the pinned collector image, using dummy values, so it does not need your token.
 
+## Verifying locally
+
+1. Scale the API to 3 replicas and the worker to 2: `make scale N=3 W=2`.
+2. Generate traffic: `make harness`.
+3. Watch the collector: `docker compose logs -f otel-collector`. It shows traces and metrics batches, because every collector config (`local.yaml` and `dash0.yaml`) includes the debug exporter.
+
 ## Where the code lives
 
 - `src/shared/telemetry.ts`: `startTelemetry()` and `shutdownTelemetry()`, which create the NodeSDK when enabled.
@@ -65,4 +94,4 @@ The Redis-gated tests need a Redis instance, for example `make redis`.
 
 ## Coming next
 
-Later PRs add metrics, log correlation and infrastructure metrics.
+Infrastructure metrics (docker stats, Redis) via the collector, in a later PR.
