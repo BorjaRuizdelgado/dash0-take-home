@@ -1,16 +1,8 @@
-import type { JobsOptions, Queue } from 'bullmq';
+import type { Queue } from 'bullmq';
 import type { LogSink } from '../logs/sink';
-import type { LogRecord } from '../logs/schema';
+import type { LogRecord } from '../../shared/logRecord';
+import { JOB_OPTIONS } from '../../shared/queue';
 import { QueueUnavailableError } from './errors';
-
-export const LOG_QUEUE_NAME = 'logs';
-
-export const JOB_OPTIONS: JobsOptions = {
-    attempts: 3,
-    backoff: { type: 'fixed', delay: 1000 },
-    removeOnComplete: true,
-    removeOnFail: 1000,
-};
 
 export function createQueueSink(queue: Pick<Queue<LogRecord>, 'addBulk'>): LogSink {
     return {

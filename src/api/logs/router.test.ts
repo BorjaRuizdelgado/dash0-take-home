@@ -2,7 +2,7 @@ import type { Queue } from 'bullmq';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
-import type { LogRecord } from './schema';
+import type { LogRecord } from '../../shared/logRecord';
 import type { LogSink } from './sink';
 import { createMemoryKeyStore } from '../auth/keyStore';
 import { QueueUnavailableError } from '../queue/errors';

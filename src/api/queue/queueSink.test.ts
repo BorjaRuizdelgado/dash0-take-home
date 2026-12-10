@@ -1,8 +1,9 @@
 import type { Queue } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
-import type { LogRecord } from '../logs/schema';
+import type { LogRecord } from '../../shared/logRecord';
 import { QueueUnavailableError } from './errors';
-import { createQueueSink, JOB_OPTIONS } from './queueSink';
+import { JOB_OPTIONS } from '../../shared/queue';
+import { createQueueSink } from './queueSink';
 
 function stubQueue() {
     const addBulk = vi.fn();

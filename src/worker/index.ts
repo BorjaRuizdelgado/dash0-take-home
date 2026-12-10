@@ -1,9 +1,9 @@
 import IORedis from 'ioredis';
 import { Worker } from 'bullmq';
 import { config } from './config';
-import type { LogRecord } from './logs/schema';
-import { LOG_QUEUE_NAME } from './queue/queueSink';
-import { createProcessor } from './queue/processor';
+import type { LogRecord } from '../shared/logRecord';
+import { LOG_QUEUE_NAME } from '../shared/queue';
+import { createProcessor } from './processor';
 
 function log(level: 'info' | 'error', message: string, stream: NodeJS.WriteStream = process.stdout): void {
     stream.write(JSON.stringify({ level, message }) + '\n');
@@ -18,7 +18,7 @@ if (!config.redisUrl) {
 const connection = new IORedis(config.redisUrl, { maxRetriesPerRequest: null });
 const worker = new Worker<LogRecord>(LOG_QUEUE_NAME, createProcessor(), {
     connection,
-    concurrency: config.workerConcurrency,
+    concurrency: config.concurrency,
 });
 
 // Handled so that transient Redis errors do not crash the process.
@@ -35,7 +35,7 @@ worker.on('failed', (job, err) => {
 });
 
 process.stdout.write(
-    JSON.stringify({ level: 'info', message: 'Worker started', concurrency: config.workerConcurrency }) + '\n',
+    JSON.stringify({ level: 'info', message: 'Worker started', concurrency: config.concurrency }) + '\n',
 );
 
 let shuttingDown = false;

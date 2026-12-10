@@ -1,4 +1,4 @@
-import type { LogRecord } from './schema';
+import type { LogRecord } from '../../shared/logRecord';
 
 export interface LogSink {
     push(records: LogRecord[]): Promise<void>;

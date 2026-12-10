@@ -16,6 +16,19 @@ export default tseslint.config(
             'no-console': 'error',
         },
     },
+    // api/ and worker/ are separate deployables: they may only share code through shared/.
+    {
+        files: ['src/api/**/*.ts'],
+        rules: {
+            'no-restricted-imports': ['error', { patterns: [{ group: ['**/worker/**'], message: 'api must not import from worker; move shared code to src/shared.' }] }],
+        },
+    },
+    {
+        files: ['src/worker/**/*.ts'],
+        rules: {
+            'no-restricted-imports': ['error', { patterns: [{ group: ['**/api/**'], message: 'worker must not import from api; move shared code to src/shared.' }] }],
+        },
+    },
     {
         files: ['**/*.test.ts'],
         rules: {
