@@ -47,6 +47,9 @@ importers:
       ioredis:
         specifier: ^6.1.1
         version: 6.1.1(supports-color@7.2.0)
+      rate-limit-redis:
+        specifier: ^6.0.2
+        version: 6.0.2(express-rate-limit@8.7.5(express@4.22.1(supports-color@7.2.0))(supports-color@7.2.0))
       supertest:
         specifier: ^7.3.2
         version: 7.3.2(supports-color@7.2.0)
@@ -1751,6 +1754,12 @@ packages:
   range-parser@1.2.1:
     resolution: {integrity: sha512-Hrgsx+orqoygnmhFbKaHE6c296J+HTAQXoxEF6gNupROmmGJRoyzfG3ccAveqCBrwr/2yxQ5BVd/GTl5agOwSg==}
     engines: {node: '>= 0.6'}
+
+  rate-limit-redis@6.0.2:
+    resolution: {integrity: sha512-EpUHNriVypMSM/DyaSaweK496XMgTj+FgDXzqoxZIFuLZPfDPOpGhAZS4eDgJmseOaR1nlJNhBJd1oifDAj5qg==}
+    engines: {node: '>= 16'}
+    peerDependencies:
+      express-rate-limit: '>= 8.6.0'
 
   raw-body@2.5.3:
     resolution: {integrity: sha512-s4VSOf6yN0rvbRZGxs8Om5CWj6seneMwK3oDb4lWDH0UPhWcxwOWw5+qk24bxq87szX1ydrwylIOp2uG1ojUpA==}
@@ -3692,6 +3701,10 @@ snapshots:
       side-channel: 1.1.1
 
   range-parser@1.2.1: {}
+
+  rate-limit-redis@6.0.2(express-rate-limit@8.7.5(express@4.22.1(supports-color@7.2.0))(supports-color@7.2.0)):
+    dependencies:
+      express-rate-limit: 8.7.5(express@4.22.1(supports-color@7.2.0))(supports-color@7.2.0)
 
   raw-body@2.5.3:
     dependencies:
