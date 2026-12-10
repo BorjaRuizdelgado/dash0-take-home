@@ -13,7 +13,7 @@ describe('harness against createApp()', () => {
     const results = new Map<string, ScenarioResult>();
     const accepted: unknown[] = [];
     const sink: LogSink = {
-        push(records) {
+        async push(records) {
             accepted.push(...records);
         },
     };

@@ -1,11 +1,11 @@
 import type { LogRecord } from './schema';
 
 export interface LogSink {
-    push(records: LogRecord[]): void;
+    push(records: LogRecord[]): Promise<void>;
 }
 
 export const stdoutSink: LogSink = {
-    push(records) {
+    async push(records) {
         for (const record of records) {
             process.stdout.write(JSON.stringify(record) + '\n');
         }

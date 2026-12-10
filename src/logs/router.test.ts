@@ -10,7 +10,11 @@ const keyStore = createMemoryKeyStore([{ id: 'demo', key: 'dev-key-change-me' }]
 
 function fakeSink() {
     const pushed: LogRecord[][] = [];
-    const sink: LogSink = { push: (records) => pushed.push(records) };
+    const sink: LogSink = {
+        push: async (records) => {
+            pushed.push(records);
+        },
+    };
     return { sink, pushed };
 }
 
