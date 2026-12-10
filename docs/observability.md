@@ -92,6 +92,23 @@ REDIS_URL=redis://localhost:6379 pnpm test       # also runs the queue and traci
 
 The Redis-gated tests need a Redis instance, for example `make redis`.
 
-## Coming next
+## Infrastructure metrics
 
-Infrastructure metrics (docker stats, Redis) via the collector, in a later PR.
+Both collector configs (`collector/local.yaml` and `collector/dash0.yaml`) add two receivers to the metrics pipeline. Each polls every 30 seconds.
+
+- **`docker_stats`** reads the Docker API through `/var/run/docker.sock` and reports CPU, memory, network and block I/O per container. On docker compose this is the stand-in for pod status.
+- **`redis`** polls the `redis` service on the compose network and reports clients, memory, commands and keyspace.
+
+Docker socket access (dev/demo only):
+
+- The socket is mounted read-only in the `otel-collector` service. `:ro` does not limit API calls: anyone who can reach the Docker API controls the host. Do not mount the socket in production. Drop the `docker_stats` receiver and its volume instead.
+- The collector image runs as UID 10001, which cannot open the socket. `group_add` adds the socket's group through `DOCKER_GID`, so the collector does not run as root. The default `0` works on Docker Desktop (macOS). On Linux, set `DOCKER_GID` to the host's docker group: `stat -c %g /var/run/docker.sock`.
+
+## Kubernetes and Istio (follow-up)
+
+Pod status and Istio mesh telemetry exist only on Kubernetes. This stack runs on docker compose, so there are no pods and no Istio sidecars, and nothing here reports them. The follow-up is:
+
+- Install the Dash0 operator in the cluster. It collects pod and cluster metrics and can instrument workloads.
+- Enable Istio's OTLP telemetry (tracing provider) and point it at the collector.
+
+None of this is implemented in this repository.

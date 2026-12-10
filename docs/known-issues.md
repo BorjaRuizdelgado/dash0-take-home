@@ -8,5 +8,7 @@
 - **Harness burst under scale:** with `make scale N=3`, the `rate limit burst` scenario fails (expects 429, gets 202) because the limit is per replica and nginx does not pin a key to one replica.
 - **At-least-once delivery:** a record can print twice if a worker crashes mid-job, because the job is retried after the stalled-job check.
 - **Redis is a single point of failure for ingestion:** when Redis is down, the API answers `503` and clients must retry. There is no HA or persistence tuning.
-- **No tracing or metrics yet:** OpenTelemetry and Dash0 spans are the next layer.
 - **Failed jobs are only kept in BullMQ's failed set:** there is no DLQ tooling or alerting.
+- **`queue.depth` is reported by every API replica:** each replica reports the global waiting count, so aggregate it with `max`, not `sum`.
+- **`docker_stats` needs the Docker socket:** the collector mounts `/var/run/docker.sock` for dev/demo only. Do not mount it in production.
+- **Dash0 token must come from `.env`:** `DASH0_AUTH_TOKEN` is read from the untracked `.env`. Any token shared in chat, a ticket or a commit must be rotated in Dash0.
