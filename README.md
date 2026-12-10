@@ -14,6 +14,7 @@ make up           # build and start api, worker, redis, otel-collector + nginx (
 make scale N=3    # run three api replicas behind nginx and three workers (W=<n> sets workers)
 make logs         # follow container logs (Ctrl-C to stop)
 make harness      # send the request scenarios to http://localhost:8080
+make harness-ui   # request harness page on http://127.0.0.1:4000
 make down         # stop and remove the compose stack
 make otel-validate # validate the OpenTelemetry Collector configs (needs docker)
 ```
@@ -95,6 +96,14 @@ jsonPost('batch of two', [record(), record({ level: 'error' })], 202),
 Each entry has a unique `name`, a `request` (`method`, `path`, optional `headers`, and a raw `body` string) and an `expectStatus`. Use `JSON.stringify` for JSON bodies, or pass a raw string to send malformed JSON. The runner in `harness/run.ts` does not change when scenarios are added. `harness/integration.test.ts` runs every scenario against `createApp()` on an ephemeral port, so `make check` covers new scenarios too.
 
 Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` or its own `Authorization` header. A request can set `repeat: N` to send N requests concurrently; the scenario passes if any response has the expected status. The burst scenario uses this to expect `429`. The sends are concurrent so that a slow request cannot spread the burst across two rate-limit windows. The runner pauses briefly between scenarios, and waits out the rate-limit window before a burst, so earlier scenarios are not throttled.
+
+### Harness UI
+
+`make harness-ui` (or `pnpm harness:ui`) serves a page on http://127.0.0.1:4000 that lists every scenario. "Run all" runs the whole set, and each row has its own Run button. Each result shows pass or fail, the expected and actual status, and the error (for example `fetch failed (ECONNREFUSED)` when nothing is listening). A summary above the table shows the passed and failed counts and the duration. The port is set with `HARNESS_UI_PORT` (default 4000). `BASE_URL` and `API_KEY` prefill the page's fields (defaults `http://localhost:8080` and the dev key); both can be edited on the page for each run.
+
+It uses the same scenarios, pacing and pass/fail rules as `make harness`. A full run takes a few seconds, and the page shows results when it finishes (no streaming).
+
+Local only: the server binds to 127.0.0.1, has no auth, and sends requests to whatever base URL is typed in. It is a dev tool and is not part of the Docker compose stack.
 
 ## Queue and worker
 

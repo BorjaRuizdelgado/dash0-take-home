@@ -16,5 +16,5 @@
 ## 4. Entry points and docs
 
 - [x] 4.1 Add `"harness:ui": "tsx harness/ui/server.ts"` to `package.json` and a `harness-ui` Makefile target (in `.PHONY`, with a `##` help line naming `HARNESS_UI_PORT`, `BASE_URL`, `API_KEY`). Verify `make help` lists it and `make harness-ui` prints `http://127.0.0.1:4000`.
-- [ ] 4.2 Add a short "Harness UI" subsection to the README's request harness section (command, port, env defaults, localhost-only note) and verify the documented command works as written.
-- [ ] 4.3 Run `make check` and verify it passes.
+- [x] 4.2 Add a short "Harness UI" subsection to the README's request harness section (command, port, env defaults, localhost-only note) and verify the documented command works as written.
+- [x] 4.3 Run `make check` and verify it passes.
