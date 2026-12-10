@@ -67,7 +67,7 @@
 
 ## 12. Final integration check
 
-- [ ] 12.1 Run `make check`, `make test-integration`, `make otel-validate`, and `make up && make harness`, and verify all pass with no scenario failures
+- [x] 12.1 Run `make check`, `make test-integration`, `make otel-validate`, and `make up && make harness`, and verify all pass with no scenario failures
 
 ## Workflow follow-up
 
