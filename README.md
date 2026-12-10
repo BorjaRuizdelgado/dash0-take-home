@@ -65,7 +65,7 @@ curl -X POST http://localhost:8080/logs/json \
 
 ## Authentication and rate limiting
 
-`/logs/*` requires `Authorization: Bearer <api-key>`; a missing, malformed or unknown key gets `401` before the body is parsed. Each key is limited to 10 requests per second (fixed window); excess requests get `429` with a `Retry-After` header. Unauthenticated requests never count against a limit. Limits are in memory and per process, and the fixed window allows up to 2x the limit across a window edge. With `make scale` the limit applies per replica (see [known issues](docs/known-issues.md)).
+`/logs/*` requires `Authorization: Bearer <api-key>`; a missing, malformed or unknown key gets `401` before the body is parsed. Each key is limited to 10 requests per second (fixed window); excess requests get `429` with a `Retry-After` header. Unauthenticated requests never count against a limit. With `REDIS_URL` set (queue mode, as in `make up` and `make scale`), counters are shared through Redis, so all replicas together admit one limit per key. Without it, counters are in memory per process. The fixed window allows up to 2x the limit across a window edge.
 
 Keys and the limit live in `config/service.json` (override the path with `CONFIG_FILE`; the service refuses to start if it is invalid):
 
@@ -94,17 +94,17 @@ jsonPost('batch of two', [record(), record({ level: 'error' })], 202),
 
 Each entry has a unique `name`, a `request` (`method`, `path`, optional `headers`, and a raw `body` string) and an `expectStatus`. Use `JSON.stringify` for JSON bodies, or pass a raw string to send malformed JSON. The runner in `harness/run.ts` does not change when scenarios are added. `harness/integration.test.ts` runs every scenario against `createApp()` on an ephemeral port, so `make check` covers new scenarios too.
 
-Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` or its own `Authorization` header. A request can set `repeat: N` to send N times in a row and compare only the last status; the burst scenario uses this to expect `429`. The runner pauses briefly between scenarios, and waits out the rate-limit window before a burst, so earlier scenarios are not throttled. Under `make scale` the burst scenario fails, because the limit is per replica.
+Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` or its own `Authorization` header. A request can set `repeat: N` to send N times in a row and compare only the last status; the burst scenario uses this to expect `429`. The runner pauses briefly between scenarios, and waits out the rate-limit window before a burst, so earlier scenarios are not throttled.
 
 ## Queue and worker
 
-- The API validates each batch, enqueues one BullMQ job per record on Redis, and answers `202` only after the enqueue succeeds. If Redis is unreachable it answers `503`.
+- The API validates each batch, enqueues one BullMQ job per record on Redis, and answers `202` only after the enqueue succeeds. If Redis fails while the API is running, it answers `503`.
 - A separate worker service pulls jobs, waits a random 1–5 s, and prints each record as a JSON line to STDOUT.
 - Both scale horizontally: `make scale N=3 W=2` runs three API replicas and two workers (`W` defaults to `N`).
 
 | Variable | Service | Default | Purpose |
 | --- | --- | --- | --- |
-| `REDIS_URL` | API | unset | Set it to enable queue mode. Unset, the API prints records to STDOUT. |
+| `REDIS_URL` | API | unset | Set it to enable queue mode and the rate limit shared across replicas. The API refuses to start if Redis is unreachable at startup. Unset, the API prints records to STDOUT and counts rate limits in memory. |
 | `REDIS_URL` | worker | none | Required. The worker refuses to start without it. |
 | `WORKER_CONCURRENCY` | worker | `5` | Jobs processed in parallel per worker process. |
 | `WORKER_FAILURE_RATE` | worker | `0` | Share of attempts (0–1) that fail on purpose, to exercise retries. |
