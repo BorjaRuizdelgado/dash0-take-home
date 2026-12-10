@@ -116,6 +116,8 @@ export interface PaceOptions {
     windowMs?: number;
     /** Injectable for tests. */
     sleep?: (ms: number) => Promise<void>;
+    /** API key sent as a bearer token; defaults to API_KEY env or the dev key. */
+    apiKey?: string;
 }
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -136,7 +138,7 @@ export async function runScenarios(
         if ((scenario.request.repeat ?? 1) > 1) {
             await sleep(windowMs + BURST_MARGIN_MS);
         }
-        results.push(await runScenario(baseUrl, scenario));
+        results.push(await runScenario(baseUrl, scenario, options.apiKey));
     }
     return results;
 }

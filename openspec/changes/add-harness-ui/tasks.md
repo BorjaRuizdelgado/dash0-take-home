@@ -2,7 +2,7 @@
 
 ## 1. Runner: per-run API key
 
-- [ ] 1.1 Add optional `apiKey` to `PaceOptions` in `harness/run.ts` and pass it to `runScenario`; add a `harness/run.test.ts` case that a key passed in options is sent as `Authorization: Bearer <key>`. Verify `pnpm test harness/run.test.ts` passes and `make harness` output is unchanged.
+- [x] 1.1 Add optional `apiKey` to `PaceOptions` in `harness/run.ts` and pass it to `runScenario`; add a `harness/run.test.ts` case that a key passed in options is sent as `Authorization: Bearer <key>`. Verify `pnpm test harness/run.test.ts` passes and `make harness` output is unchanged.
 
 ## 2. UI server
 

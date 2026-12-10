@@ -156,4 +156,11 @@ describe('runScenarios pacing', () => {
         await runScenarios('http://h', [plain('a'), plain('b')], { sleep });
         expect(sleep.mock.calls).toEqual([[150]]);
     });
+
+    it('sends the apiKey option as the bearer token', async () => {
+        const fetchMock = vi.fn().mockResolvedValueOnce(new Response('', { status: 404 }));
+        vi.stubGlobal('fetch', fetchMock);
+        await runScenarios('http://h', [plain('a')], { apiKey: 'ui-key', sleep: async () => {} });
+        expect(fetchMock.mock.calls[0][1].headers).toEqual({ Authorization: 'Bearer ui-key' });
+    });
 });
