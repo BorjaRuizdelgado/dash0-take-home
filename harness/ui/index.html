@@ -147,6 +147,21 @@
     cursor: not-allowed;
   }
 
+  /* Keep sending is on: the button turns into a red-outlined Stop. */
+  .btn.stop {
+    color: var(--fail);
+    border-color: var(--fail);
+  }
+
+  .field.narrow {
+    flex: 0 0 auto;
+    width: 6.5rem;
+  }
+
+  .field.narrow input {
+    width: 100%;
+  }
+
   /* Banner */
   .banner {
     margin-top: 16px;
@@ -378,6 +393,27 @@
   tr[data-pending] .dot { display: none; }
   tr[data-pending] .spinner { display: inline-block; }
   tr[data-pending] td { opacity: 0.55; }
+
+  /* Loop status: a pulsing dot while requests are being sent. */
+  .live-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--pass);
+    vertical-align: middle;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.75); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live-dot { animation: none; }
+  }
 </style>
 </head>
 <body>
@@ -394,6 +430,11 @@
       <input id="api-key" type="text" autocomplete="off" spellcheck="false" disabled>
     </label>
     <button id="run-all" class="btn primary" type="submit" disabled>Run all</button>
+    <label class="field narrow">
+      <span>Every (s)</span>
+      <input id="interval" type="number" min="1" max="600" step="1" value="5" inputmode="numeric" disabled>
+    </label>
+    <button id="keep-sending" class="btn" type="button" aria-pressed="false" disabled>Keep sending</button>
   </form>
 
   <div id="error-banner" class="banner" role="alert" hidden></div>
@@ -435,11 +476,27 @@
   const bannerEl = document.getElementById('error-banner');
   const tbody = document.getElementById('rows');
   const expandAllButton = document.getElementById('expand-all');
+  const keepSendingButton = document.getElementById('keep-sending');
+  const intervalInput = document.getElementById('interval');
+
+  const LOOP_POLL_MS = 1000;
 
   /** One entry per scenario, in API order. */
   let rows = [];
   let lastDurationMs = null;
+  /** A manual run is in flight. */
   let busy = false;
+  /** Loop mode: the page follows the server's keep-sending loop. */
+  let loopMode = false;
+  /** Stop was clicked and the server is still finishing its current run. */
+  let loopStopping = false;
+  let loopTimer = null;
+  let loopStatus = null;
+  /** Iterations whose lastRun results are already on the rows. */
+  let loopShownIterations = 0;
+  let loopIntervalMs = 5000;
+  /** Key of the last loop status line drawn, so the pulsing dot is not redrawn every poll. */
+  let loopSummaryKey = null;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -480,14 +537,25 @@
     return data;
   }
 
+  /** Sets the controls for the current state: a manual run or loop mode locks the run inputs. */
+  function updateControls() {
+    const locked = busy || loopMode;
+    runAllButton.disabled = locked;
+    baseUrlInput.disabled = locked;
+    apiKeyInput.disabled = locked;
+    intervalInput.disabled = loopMode;
+    for (const row of rows) {
+      row.runButton.disabled = locked;
+    }
+    keepSendingButton.disabled = busy || loopStopping || rows.length === 0;
+    keepSendingButton.textContent = loopMode ? 'Stop' : 'Keep sending';
+    keepSendingButton.setAttribute('aria-pressed', String(loopMode));
+    keepSendingButton.classList.toggle('stop', loopMode);
+  }
+
   function setBusy(on) {
     busy = on;
-    runAllButton.disabled = on;
-    baseUrlInput.disabled = on;
-    apiKeyInput.disabled = on;
-    for (const row of rows) {
-      row.runButton.disabled = on;
-    }
+    updateControls();
   }
 
   function actualText(row) {
@@ -669,7 +737,41 @@
     renderRow(row);
   }
 
+  /** Draws the loop status line; redraws only when its content changes, so the dot's animation keeps running. */
+  function renderLoopSummary() {
+    const iterations = loopStatus ? loopStatus.iterations : 0;
+    const key = `${loopStopping}|${iterations}|${loopIntervalMs}`;
+    if (key === loopSummaryKey) {
+      return;
+    }
+    loopSummaryKey = key;
+    summaryEl.replaceChildren();
+    if (loopStopping) {
+      summaryEl.textContent = 'Stopping… finishing the current run';
+      return;
+    }
+    const dot = el('span', 'live-dot');
+    dot.setAttribute('aria-hidden', 'true');
+    const every = `Sending every ${loopIntervalMs / 1000}s`;
+    const last = loopStatus ? loopStatus.lastRun : null;
+    if (last === null) {
+      summaryEl.append(dot, `${every} · first run in progress…`);
+      return;
+    }
+    const passed = last.results.filter((result) => result.passed).length;
+    const failed = last.results.length - passed;
+    const time = new Date(last.finishedAt).toLocaleTimeString();
+    summaryEl.append(
+      dot,
+      `${every} · run #${iterations} · last run: ${passed} passed · ${failed} failed · ${(last.durationMs / 1000).toFixed(1)}s · ${time}`,
+    );
+  }
+
   function renderSummary() {
+    if (loopMode) {
+      renderLoopSummary();
+      return;
+    }
     summaryEl.replaceChildren();
     if (lastDurationMs === null) {
       summaryEl.textContent = `${rows.length} scenarios · not run yet`;
@@ -687,7 +789,7 @@
 
   /** Runs one scenario by name, or every scenario when name is null. */
   async function run(name) {
-    if (busy) {
+    if (busy || loopMode) {
       return;
     }
     const targets = name === null ? rows : rows.filter((row) => row.scenario.name === name);
@@ -728,6 +830,145 @@
     }
   }
 
+  function postJson(url, body) {
+    return request(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  /** Shows the results of the server's last loop run on the rows, once per iteration. */
+  function applyLoopStatus(status) {
+    loopStatus = status;
+    if (status.intervalMs) {
+      loopIntervalMs = status.intervalMs;
+    }
+    if (status.lastRun && status.iterations !== loopShownIterations) {
+      for (const result of status.lastRun.results) {
+        const row = rows.find((candidate) => candidate.scenario.name === result.name);
+        if (row) {
+          applyResult(row, result);
+        }
+      }
+      lastDurationMs = status.lastRun.durationMs;
+    }
+    loopShownIterations = status.iterations;
+    renderLoopSummary();
+  }
+
+  function scheduleLoopPoll() {
+    clearTimeout(loopTimer);
+    loopTimer = setTimeout(pollLoop, LOOP_POLL_MS);
+  }
+
+  /** Enters loop mode and follows the server's loop. The single poll chain only ends in leaveLoopMode. */
+  function enterLoopMode(status) {
+    loopMode = true;
+    loopStopping = !status.running;
+    loopShownIterations = 0;
+    loopSummaryKey = null;
+    applyLoopStatus(status);
+    updateControls();
+    scheduleLoopPoll();
+  }
+
+  function leaveLoopMode() {
+    clearTimeout(loopTimer);
+    loopTimer = null;
+    loopMode = false;
+    loopStopping = false;
+    updateControls();
+    renderSummary();
+  }
+
+  async function pollLoop() {
+    loopTimer = null;
+    if (!loopMode) {
+      return;
+    }
+    let status;
+    try {
+      status = await request('/api/loop');
+    } catch (err) {
+      // The server may be restarting; keep polling and let the next success clear this.
+      showBanner(err.message);
+      scheduleLoopPoll();
+      return;
+    }
+    hideBanner();
+    applyLoopStatus(status);
+    if (!status.running && !status.busy) {
+      leaveLoopMode();
+      return;
+    }
+    scheduleLoopPoll();
+  }
+
+  async function startLoop() {
+    if (loopMode) {
+      return;
+    }
+    hideBanner();
+    const seconds = Number(intervalInput.value);
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 600) {
+      showBanner('"Every (s)" must be a whole number of seconds from 1 to 600.');
+      return;
+    }
+    keepSendingButton.disabled = true;
+    try {
+      const status = await postJson('/api/loop/start', {
+        baseUrl: baseUrlInput.value.trim(),
+        apiKey: apiKeyInput.value,
+        intervalMs: Math.round(seconds * 1000),
+      });
+      enterLoopMode(status);
+    } catch (err) {
+      showBanner(err.message);
+      updateControls();
+    }
+  }
+
+  async function stopLoop() {
+    if (!loopMode || loopStopping) {
+      return;
+    }
+    hideBanner();
+    loopStopping = true;
+    updateControls();
+    renderLoopSummary();
+    try {
+      await request('/api/loop/stop', { method: 'POST' });
+    } catch (err) {
+      // The loop is still running, so go back to showing it; the poll chain keeps it in step.
+      showBanner(err.message);
+      loopStopping = false;
+      updateControls();
+      renderLoopSummary();
+    }
+  }
+
+  /** On load, joins a loop the server is still running (or finishing after a stop). */
+  async function resumeLoopIfActive() {
+    let status;
+    try {
+      status = await request('/api/loop');
+    } catch (err) {
+      showBanner(err.message);
+      return;
+    }
+    if (!status.running && !status.busy) {
+      return;
+    }
+    if (status.baseUrl) {
+      baseUrlInput.value = status.baseUrl;
+    }
+    if (status.intervalMs) {
+      intervalInput.value = status.intervalMs / 1000;
+    }
+    enterLoopMode(status);
+  }
+
   async function init() {
     try {
       const data = await request('/api/scenarios');
@@ -735,16 +976,16 @@
       apiKeyInput.value = data.defaults.apiKey ?? '';
       rows = data.scenarios.map(buildRow);
       tbody.replaceChildren(...rows.flatMap((row) => [row.tr, row.detailTr]));
-      baseUrlInput.disabled = false;
-      apiKeyInput.disabled = false;
-      runAllButton.disabled = false;
       expandAllButton.disabled = rows.length === 0;
+      updateControls();
       renderExpandAll();
       renderSummary();
     } catch (err) {
       showBanner(err.message);
       summaryEl.textContent = 'Scenarios could not be loaded.';
+      return;
     }
+    await resumeLoopIfActive();
   }
 
   form.addEventListener('submit', (event) => {
@@ -761,6 +1002,22 @@
       setExpanded(row, open);
     }
     renderExpandAll();
+  });
+
+  keepSendingButton.addEventListener('click', () => {
+    if (loopMode) {
+      stopLoop();
+    } else {
+      startLoop();
+    }
+  });
+
+  // Enter in the interval field starts the loop rather than submitting the form as a manual run.
+  intervalInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      startLoop();
+    }
   });
 
   init();
