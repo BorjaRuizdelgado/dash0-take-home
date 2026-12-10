@@ -1,7 +1,7 @@
 // Must stay the FIRST import: it starts OpenTelemetry before express/http/ioredis are loaded. Do not reorder.
 import { telemetry } from '../shared/instrument';
 import IORedis from 'ioredis';
-import { Worker } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
 import { config } from './config';
 import type { LogRecord } from '../shared/logRecord';
 import { createQueueTelemetry, LOG_QUEUE_NAME } from '../shared/queue';
@@ -19,15 +19,25 @@ if (!config.redisUrl) {
 
 // BullMQ workers need maxRetriesPerRequest: null so blocking commands are retried instead of failing.
 const connection = new IORedis(config.redisUrl, { maxRetriesPerRequest: null });
-const worker = new Worker<LogRecord>(LOG_QUEUE_NAME, createProcessor(), {
-    connection,
-    concurrency: config.concurrency,
-    telemetry: createQueueTelemetry(),
-});
+// Only used to read the queue depth for the log.process span; it does not consume jobs.
+const depthQueue = new Queue<LogRecord>(LOG_QUEUE_NAME, { connection });
+const worker = new Worker<LogRecord>(
+    LOG_QUEUE_NAME,
+    createProcessor({ getQueueDepth: () => depthQueue.getWaitingCount() }),
+    {
+        connection,
+        concurrency: config.concurrency,
+        telemetry: createQueueTelemetry(),
+    },
+);
 
 // Handled so that transient Redis errors do not crash the process.
 worker.on('error', (err) => {
     log('error', `Worker error: ${err.message}`, process.stderr);
+});
+
+depthQueue.on('error', (err) => {
+    log('error', `Queue error: ${err.message}`, process.stderr);
 });
 
 worker.on('failed', (job, err) => {
@@ -53,6 +63,7 @@ async function shutdown(signal: string): Promise<void> {
     try {
         // Waits for in-flight jobs to finish before resolving.
         await worker.close();
+        await depthQueue.close();
     } catch (err) {
         log('error', `Failed to close worker: ${err instanceof Error ? err.message : String(err)}`, process.stderr);
     }
