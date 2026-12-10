@@ -102,6 +102,7 @@ Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` o
 - The API validates each batch, enqueues one BullMQ job per record on Redis, and answers `202` only after the enqueue succeeds. If Redis fails while the API is running, it answers `503`.
 - A Redis that is connected but does not answer also gives `503`, within about 2–4 s. Each Redis command in the API times out after 2 s. The rate-limit check then fails open, and the depth check (or the enqueue) answers `503` with `{"error":"Queue unavailable"}`. Without the timeout, the request would hang until nginx returns `504`.
 - A separate worker service pulls jobs, waits a random 1–5 s, and prints each record as a JSON line to STDOUT.
+- If the enqueue fails part-way, some records may already be queued behind the `503`, and a retried batch is processed twice (see [known issues](docs/known-issues.md)).
 - Both scale horizontally: `make scale N=3 W=2` runs three API replicas and two workers (`W` defaults to `N`).
 
 | Variable | Service | Default | Purpose |

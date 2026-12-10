@@ -63,7 +63,7 @@
 
 ## 11. Partial enqueue documentation
 
-- [ ] 11.1 Add a "Partial enqueue on failure" entry to `docs/known-issues.md`: `addBulk` is a pipeline, not a transaction, so a `503` can follow a partial enqueue and a client retry processes those records twice. Link it from the README's "Queue and worker" behaviour list
+- [x] 11.1 Add a "Partial enqueue on failure" entry to `docs/known-issues.md`: `addBulk` is a pipeline, not a transaction, so a `503` can follow a partial enqueue and a client retry processes those records twice. Link it from the README's "Queue and worker" behaviour list
 
 ## 12. Final integration check
 
