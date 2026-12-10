@@ -9,6 +9,14 @@ receivers:
         endpoint: 0.0.0.0:4317
       http:
         endpoint: 0.0.0.0:4318
+  # Container CPU, memory, network and I/O per container, read from the Docker API socket.
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 30s
+  # Redis server metrics (clients, memory, commands, keyspace), polled over the compose network.
+  redis:
+    endpoint: redis:6379
+    collection_interval: 30s
 
 processors:
   # Refuse new data before the collector runs out of memory.
@@ -37,6 +45,6 @@ service:
       processors: [memory_limiter, batch]
       exporters: [otlp/dash0, debug]
     metrics:
-      receivers: [otlp]
+      receivers: [otlp, docker_stats, redis]
       processors: [memory_limiter, batch]
       exporters: [otlp/dash0, debug]

@@ -57,11 +57,24 @@ services:
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.116.1
     command: ["--config=/etc/otelcol/${OTEL_COLLECTOR_CONFIG:-local.yaml}"]
+    # Dev/demo only: the docker_stats receiver reads the Docker API through this socket.
+    # Anyone who can reach the Docker API controls the host, and :ro does not limit API calls.
+    # Do not mount the socket in production; drop the receiver and this line instead.
     volumes:
       - ./collector:/etc/otelcol:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # The image runs as UID 10001, which cannot open the socket (owner root, mode 660).
+    # Add only the socket's group instead of running as root. On Docker Desktop (macOS) that
+    # group is 0. On Linux it is the host's docker group: set DOCKER_GID to its number
+    # (`stat -c %g /var/run/docker.sock`).
+    group_add:
+      - "${DOCKER_GID:-0}"
     environment:
       DASH0_ENDPOINT: ${DASH0_ENDPOINT:-}
       DASH0_AUTH_TOKEN: ${DASH0_AUTH_TOKEN:-}
+    depends_on:
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   nginx:
