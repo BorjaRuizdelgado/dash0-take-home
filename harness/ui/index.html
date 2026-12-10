@@ -158,9 +158,18 @@
     overflow-wrap: anywhere;
   }
 
-  /* Summary */
-  .summary {
+  /* Summary and toolbar */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     margin: 20px 0 10px;
+  }
+
+  .summary {
+    margin: 0;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -200,12 +209,16 @@
 
   td {
     padding: 10px 12px;
-    border-bottom: 1px solid var(--border);
     vertical-align: middle;
   }
 
-  tr:last-child td {
-    border-bottom: none;
+  /* Each scenario is a group (its row plus an optional detail row); the top border separates groups. */
+  tbody tr.scenario-row:not(:first-child) td {
+    border-top: 1px solid var(--border);
+  }
+
+  .detail-cell {
+    padding: 0 12px 12px 64px;
   }
 
   code {
@@ -218,9 +231,85 @@
     white-space: nowrap;
   }
 
+  .scenario {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .scenario-text {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
   .name {
     font-weight: 550;
     overflow-wrap: anywhere;
+  }
+
+  /* Disclosure button: the chevron turns to point down when expanded. */
+  .toggle {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    margin: -2px 0 0 -4px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .toggle:hover {
+    color: var(--text);
+    background: var(--surface-alt);
+  }
+
+  .chev {
+    display: inline-block;
+    transition: transform 0.15s ease;
+  }
+
+  .toggle[aria-expanded="true"] .chev {
+    transform: rotate(90deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chev { transition: none; }
+  }
+
+  /* Request detail */
+  .request {
+    margin: 0;
+    padding: 10px 12px;
+    max-width: 100%;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 320px;
+    overflow: auto;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .req-method {
+    font-weight: 700;
+  }
+
+  .req-name,
+  .req-muted {
+    color: var(--muted);
   }
 
   .error {
@@ -309,7 +398,10 @@
 
   <div id="error-banner" class="banner" role="alert" hidden></div>
 
-  <p id="summary" class="summary" aria-live="polite">Loading scenarios…</p>
+  <div class="toolbar">
+    <p id="summary" class="summary" aria-live="polite">Loading scenarios…</p>
+    <button id="expand-all" class="btn small" type="button" disabled>Expand all</button>
+  </div>
 
   <div class="card">
     <div class="table-wrap">
@@ -342,6 +434,7 @@
   const summaryEl = document.getElementById('summary');
   const bannerEl = document.getElementById('error-banner');
   const tbody = document.getElementById('rows');
+  const expandAllButton = document.getElementById('expand-all');
 
   /** One entry per scenario, in API order. */
   let rows = [];
@@ -416,16 +509,101 @@
     row.errorEl.hidden = !(row.state === 'fail' && row.error);
   }
 
-  function buildRow(scenario) {
-    const tr = el('tr');
+  /** The base URL as sent: trimmed, with one trailing slash removed. */
+  function currentBaseUrl() {
+    return baseUrlInput.value.trim().replace(/\/$/, '');
+  }
+
+  /** Joins lines of nodes with newline text nodes; an empty line is an empty array. */
+  function joinLines(lines) {
+    const nodes = [];
+    lines.forEach((line, i) => {
+      if (i > 0) {
+        nodes.push('\n');
+      }
+      nodes.push(...line);
+    });
+    return nodes;
+  }
+
+  /** Renders the raw HTTP request for one row into its detail <pre>. Text nodes only. */
+  function renderRequest(row) {
+    const { scenario } = row;
+    const apiKey = apiKeyInput.value;
+    const lines = [];
+
+    const requestLine = [el('span', 'req-method', scenario.method), ` ${currentBaseUrl()}${scenario.path}`];
+    if (scenario.repeat > 1) {
+      requestLine.push('  ', el('span', 'req-muted', `×${scenario.repeat} concurrent`));
+    }
+    lines.push(requestLine);
+
+    for (const [name, value] of Object.entries(scenario.headers)) {
+      lines.push([el('span', 'req-name', name), `: ${value}`]);
+    }
+
+    if (scenario.sendsApiKey) {
+      const authLine = [el('span', 'req-name', 'Authorization'), `: Bearer ${apiKey}`];
+      if (apiKey === '') {
+        authLine.push(el('span', 'req-muted', " (empty: the server's default key is used)"));
+      }
+      lines.push(authLine);
+    }
+
+    if (scenario.body !== null) {
+      lines.push([]);
+      lines.push([scenario.body]);
+      if (scenario.bodyTruncated) {
+        const total = scenario.bodyBytes.toLocaleString();
+        lines.push([el('span', 'req-muted', `… truncated, ${total} bytes in total`)]);
+      }
+    } else {
+      lines.push([]);
+      lines.push([el('span', 'req-muted', '(no body)')]);
+    }
+
+    row.requestPre.replaceChildren(...joinLines(lines));
+  }
+
+  function renderAllRequests() {
+    for (const row of rows) {
+      renderRequest(row);
+    }
+  }
+
+  function setExpanded(row, open) {
+    row.expanded = open;
+    row.toggleButton.setAttribute('aria-expanded', String(open));
+    row.detailTr.hidden = !open;
+  }
+
+  /** Keeps the Expand all / Collapse all label in step with the rows. */
+  function renderExpandAll() {
+    const allOpen = rows.length > 0 && rows.every((row) => row.expanded);
+    expandAllButton.textContent = allOpen ? 'Collapse all' : 'Expand all';
+  }
+
+  function buildRow(scenario, index) {
+    const tr = el('tr', 'scenario-row');
+    const detailId = `request-detail-${index}`;
 
     const statusCell = el('td', 'status');
     statusCell.setAttribute('aria-hidden', 'true');
     statusCell.append(el('span', 'dot'), el('span', 'spinner'));
 
     const errorEl = el('div', 'error');
+    const toggleButton = el('button', 'toggle');
+    toggleButton.type = 'button';
+    toggleButton.setAttribute('aria-expanded', 'false');
+    toggleButton.setAttribute('aria-controls', detailId);
+    toggleButton.setAttribute('aria-label', `Show request for ${scenario.name}`);
+    toggleButton.append(el('span', 'chev', '▸'));
+    const scenarioText = el('div', 'scenario-text');
+    scenarioText.append(el('div', 'name', scenario.name), errorEl);
+    const scenarioBox = el('div', 'scenario');
+    scenarioBox.append(toggleButton, scenarioText);
     const nameCell = el('td');
-    nameCell.append(el('div', 'name', scenario.name), errorEl);
+    nameCell.append(scenarioBox);
 
     const requestCell = el('td');
     requestCell.append(el('code', null, `${scenario.method} ${scenario.path}`));
@@ -444,19 +622,38 @@
 
     tr.append(statusCell, nameCell, requestCell, expectedCell, actualCell, runCell);
 
+    const requestPre = el('pre', 'request');
+    requestPre.tabIndex = 0;
+    const detailTr = el('tr', 'detail-row');
+    detailTr.id = detailId;
+    detailTr.hidden = true;
+    const detailCell = el('td', 'detail-cell');
+    detailCell.colSpan = 6;
+    detailCell.append(requestPre);
+    detailTr.append(detailCell);
+
     const row = {
       scenario,
       state: 'idle',
       actualStatus: null,
       error: '',
       pending: false,
+      expanded: false,
       tr,
+      detailTr,
+      toggleButton,
+      requestPre,
       actualCell,
       errorEl,
       runButton,
     };
+    toggleButton.addEventListener('click', () => {
+      setExpanded(row, !row.expanded);
+      renderExpandAll();
+    });
     runButton.addEventListener('click', () => run(scenario.name));
     renderRow(row);
+    renderRequest(row);
     return row;
   }
 
@@ -537,10 +734,12 @@
       baseUrlInput.value = data.defaults.baseUrl ?? '';
       apiKeyInput.value = data.defaults.apiKey ?? '';
       rows = data.scenarios.map(buildRow);
-      tbody.replaceChildren(...rows.map((row) => row.tr));
+      tbody.replaceChildren(...rows.flatMap((row) => [row.tr, row.detailTr]));
       baseUrlInput.disabled = false;
       apiKeyInput.disabled = false;
       runAllButton.disabled = false;
+      expandAllButton.disabled = rows.length === 0;
+      renderExpandAll();
       renderSummary();
     } catch (err) {
       showBanner(err.message);
@@ -551,6 +750,17 @@
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     run(null);
+  });
+
+  baseUrlInput.addEventListener('input', renderAllRequests);
+  apiKeyInput.addEventListener('input', renderAllRequests);
+
+  expandAllButton.addEventListener('click', () => {
+    const open = !rows.every((row) => row.expanded);
+    for (const row of rows) {
+      setExpanded(row, open);
+    }
+    renderExpandAll();
   });
 
   init();

@@ -22,5 +22,5 @@
 ## 5. Request details
 
 - [x] 5.1 Move `buildHeaders` from `harness/run.ts` into `harness/headers.ts` and add `sendsApiKey(scenario)` (used by `buildHeaders`); add `harness/ui/requestPreview.ts` with a pure `describeRequest(scenario)` (method, path, own headers, `sendsApiKey`, body cut at 2 KB with `bodyBytes` and `bodyTruncated`, JSON pretty-printed when valid, `repeat`); `GET /api/scenarios` returns it per scenario. Unit tests for both modules, server test updated. Verify `make check` passes.
-- [ ] 5.2 In `harness/ui/index.html`, add a per-row toggle and an "Expand all" control that show the request as raw HTTP (`METHOD url`, headers, blank line, body, "×N concurrent" for bursts, truncation note), with the URL and `Authorization` value following the base URL and API key fields. Verify in a browser that the preview matches the request and follows field edits.
+- [x] 5.2 In `harness/ui/index.html`, add a per-row toggle and an "Expand all" control that show the request as raw HTTP (`METHOD url`, headers, blank line, body, "×N concurrent" for bursts, truncation note), with the URL and `Authorization` value following the base URL and API key fields. Verify in a browser that the preview matches the request and follows field edits.
 
