@@ -11,7 +11,7 @@ make install      # install dependencies (frozen lockfile)
 make check        # lint + typecheck + tests
 make dev          # run on the host in watch mode (http://localhost:3003)
 make up           # build and start api + nginx in Docker (http://localhost:8080)
-make scale N=3    # run three api replicas behind nginx
+make scale N=3    # run three api replicas behind nginx and three workers (W=<n> sets workers)
 make logs         # follow container logs (Ctrl-C to stop)
 make harness      # send the request scenarios to http://localhost:8080
 make down         # stop and remove the compose stack
@@ -44,7 +44,7 @@ The service runs as a multi-stage image (`Dockerfile`: build with `tsc`, then a 
 
 ```sh
 make up          # build the image and start api + nginx on http://localhost:8080
-make scale N=3   # run three api replicas behind nginx
+make scale N=3   # three api replicas behind nginx and three workers (W=<n> sets the worker count)
 make logs        # follow the accepted-record lines from every replica
 make down        # stop and remove the stack
 ```
@@ -95,7 +95,7 @@ Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` o
 
 - The API validates each batch, enqueues one BullMQ job per record on Redis, and answers `202` only after the enqueue succeeds. If Redis is unreachable it answers `503`.
 - A separate worker service pulls jobs, waits a random 1–5 s, and prints each record as a JSON line to STDOUT.
-- Both scale horizontally: `docker compose up -d --scale worker=N` for workers, `make scale N=3` for API replicas.
+- Both scale horizontally: `make scale N=3 W=2` runs three API replicas and two workers (`W` defaults to `N`).
 
 | Variable | Service | Default | Purpose |
 | --- | --- | --- | --- |
