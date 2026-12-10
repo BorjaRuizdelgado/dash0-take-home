@@ -6,8 +6,10 @@ N ?= 3
 W ?= $(N)
 SCENARIO ?=
 REDIS_URL ?= redis://localhost:6379
+# Pinned OpenTelemetry Collector image; keep in sync with docker-compose.yml.
+OTELCOL_IMAGE ?= otel/opentelemetry-collector-contrib:0.116.1
 
-.PHONY: help install dev start lint typecheck test check up down scale logs harness redis worker
+.PHONY: help install dev start lint typecheck test check up down scale logs harness redis worker otel-validate
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-12s %s\n", $$1, $$2}'
@@ -53,3 +55,7 @@ redis: ## Run a throwaway Redis on localhost:6379 for host runs
 
 worker: ## Run the queue worker on the host (needs REDIS_URL, e.g. make redis first)
 	REDIS_URL=$(REDIS_URL) $(PNPM) worker
+
+otel-validate: ## Validate both collector configs (collector/local.yaml, collector/dash0.yaml) with docker
+	docker run --rm -v $(CURDIR)/collector:/etc/otelcol:ro -e DASH0_ENDPOINT=example.invalid:4317 -e DASH0_AUTH_TOKEN=dummy $(OTELCOL_IMAGE) validate --config=/etc/otelcol/local.yaml
+	docker run --rm -v $(CURDIR)/collector:/etc/otelcol:ro -e DASH0_ENDPOINT=example.invalid:4317 -e DASH0_AUTH_TOKEN=dummy $(OTELCOL_IMAGE) validate --config=/etc/otelcol/dash0.yaml

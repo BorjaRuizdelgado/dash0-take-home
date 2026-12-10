@@ -6,15 +6,18 @@ services:
     # No container_name and no host port: replicas can be scaled freely.
     expose:
       - "3003"
-    # Telemetry is off unless OTEL_EXPORTER_OTLP_ENDPOINT is set (see docs/observability.md).
+    # Telemetry goes to the local otel-collector by default; set OTEL_SDK_DISABLED=true to turn it off (see docs/observability.md).
     environment:
       REDIS_URL: redis://redis:6379
       OTEL_SERVICE_NAME: log-api
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
       OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DEPLOY_ENV:-local}
     depends_on:
       redis:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     restart: unless-stopped
 
   worker:
@@ -23,16 +26,19 @@ services:
     image: dash0-log-service
     # No container_name and no ports: scale with `docker compose up --scale worker=N`.
     command: ["node", "dist/worker/index.js"]
-    # Telemetry is off unless OTEL_EXPORTER_OTLP_ENDPOINT is set (see docs/observability.md).
+    # Telemetry goes to the local otel-collector by default; set OTEL_SDK_DISABLED=true to turn it off (see docs/observability.md).
     environment:
       REDIS_URL: redis://redis:6379
       WORKER_CONCURRENCY: "5"
       OTEL_SERVICE_NAME: log-worker
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
       OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DEPLOY_ENV:-local}
     depends_on:
       redis:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     restart: unless-stopped
 
   # Queue backend for api and worker. Internal only, no host port.
@@ -43,6 +49,19 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+    restart: unless-stopped
+
+  # OpenTelemetry Collector: receives OTLP from api and worker. Internal only, no host ports.
+  # OTEL_COLLECTOR_CONFIG picks the file in ./collector: local.yaml (default, debug output) or dash0.yaml (export to Dash0).
+  # Tag is pinned here and in OTELCOL_IMAGE in the Makefile; keep them in sync.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.116.1
+    command: ["--config=/etc/otelcol/${OTEL_COLLECTOR_CONFIG:-local.yaml}"]
+    volumes:
+      - ./collector:/etc/otelcol:ro
+    environment:
+      DASH0_ENDPOINT: ${DASH0_ENDPOINT:-}
+      DASH0_AUTH_TOKEN: ${DASH0_AUTH_TOKEN:-}
     restart: unless-stopped
 
   nginx:
