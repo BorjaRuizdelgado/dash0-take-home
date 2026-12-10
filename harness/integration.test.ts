@@ -19,7 +19,11 @@ describe('harness against createApp()', () => {
     };
 
     beforeAll(async () => {
-        const app = createApp(sink, { ...config, keyStore: createMemoryKeyStore(config.apiKeys) });
+        const app = createApp(sink, {
+            ...config,
+            keyStore: createMemoryKeyStore(config.apiKeys),
+            rateLimit: { limit: 1000, windowMs: 1000 },
+        });
         server = app.listen(0, '127.0.0.1');
         await new Promise<void>((resolve) => server.once('listening', () => resolve()));
         const { port } = server.address() as AddressInfo;

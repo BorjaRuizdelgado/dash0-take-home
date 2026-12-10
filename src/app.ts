@@ -4,20 +4,23 @@ import type { KeyStore } from './auth/keyStore';
 import { errorHandler, notFoundHandler } from './http/errors';
 import { createLogsRouter } from './logs/router';
 import type { LogSink } from './logs/sink';
+import { createRateLimiter, type RateLimitOptions } from './rate-limit/limiter';
 
 export interface AppOptions {
     bodyLimit: number;
     maxBatchSize: number;
     keyStore: KeyStore;
+    rateLimit: RateLimitOptions;
 }
 
 export function createApp(sink: LogSink, options: AppOptions) {
     const app = express();
 
-    // Auth runs before body parsing so unauthenticated requests are rejected cheaply.
+    // Auth runs before rate limiting and body parsing so unauthenticated requests are rejected cheaply.
     app.use(
         '/logs',
         createAuthMiddleware(options.keyStore),
+        createRateLimiter(options.rateLimit),
         express.json({ limit: options.bodyLimit }),
         createLogsRouter(sink, options.maxBatchSize),
     );

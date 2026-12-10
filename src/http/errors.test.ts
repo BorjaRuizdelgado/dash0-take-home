@@ -9,7 +9,7 @@ const keyStore = createMemoryKeyStore([{ id: 'demo', key: 'dev-key-change-me' }]
 const sink: LogSink = { push: () => undefined };
 
 function setup(bodyLimit = 1024 * 1024) {
-    return createApp(sink, { bodyLimit, maxBatchSize: 1000, keyStore });
+    return createApp(sink, { bodyLimit, maxBatchSize: 1000, keyStore, rateLimit: { limit: 1000, windowMs: 1000 } });
 }
 
 describe('JSON error responses', () => {

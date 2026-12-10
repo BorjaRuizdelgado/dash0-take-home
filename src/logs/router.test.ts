@@ -20,7 +20,7 @@ function record(overrides: Record<string, unknown> = {}): Record<string, unknown
 
 function setup(maxBatchSize = 1000) {
     const fake = fakeSink();
-    const app = createApp(fake.sink, { bodyLimit: 1024 * 1024, maxBatchSize, keyStore });
+    const app = createApp(fake.sink, { bodyLimit: 1024 * 1024, maxBatchSize, keyStore, rateLimit: { limit: 1000, windowMs: 1000 } });
     return { app, pushed: fake.pushed };
 }
 
