@@ -1,0 +1,80 @@
+# observability Specification
+
+## Purpose
+
+Makes the ingestion path observable: one request is traceable from the API through the queue to the worker, and service health metrics reach Dash0 without code changes between environments.
+
+## Requirements
+
+### Requirement: Distributed trace across the queue
+A request to `POST /logs` SHALL produce a single trace that contains the API request span, the enqueue span and the worker job span, in that causal order.
+
+#### Scenario: Accepted batch is processed
+- **WHEN** a client sends a valid batch and the worker later processes it
+- **THEN** the worker's job span has the same trace id as the API request span
+
+#### Scenario: Incoming trace context
+- **WHEN** the request carries a W3C `traceparent` header
+- **THEN** the API span continues that trace
+
+### Requirement: Per-entry worker span with required attributes
+The worker SHALL create one span per log entry, as a child of the trace that enqueued it, carrying the attributes `log.level`, `log.service` (from `meta.service`), `queue.depth` and `worker.retry_count`.
+
+#### Scenario: Entry processed
+- **WHEN** the worker picks up a record with level `error` and `meta.service` `disk-monitor`
+- **THEN** its span has `log.level=error`, `log.service=disk-monitor`, a numeric `queue.depth`, and `worker.retry_count=0`
+
+#### Scenario: Retried entry
+- **WHEN** an entry is processed on its second attempt
+- **THEN** its span has `worker.retry_count=1`
+
+#### Scenario: Missing service
+- **WHEN** a record has no `meta.service`
+- **THEN** the span is still created and `log.service` is omitted
+
+### Requirement: Processing failures are recorded on the span
+When processing an entry fails, the worker SHALL set the span status to error and record the exception on it; each retry attempt SHALL have its own span.
+
+#### Scenario: Failure then retry
+- **WHEN** processing throws on the first attempt
+- **THEN** that span has error status and an exception event, and the next attempt produces a new span with an incremented `worker.retry_count`
+
+### Requirement: Telemetry is configured by environment only
+Both services SHALL be configured via standard `OTEL_*` variables, identify themselves with distinct `service.name` values, and SHALL start normally with telemetry disabled when `OTEL_SDK_DISABLED=true` or no exporter endpoint is set.
+
+#### Scenario: No endpoint configured
+- **WHEN** a service starts without an OTLP endpoint
+- **THEN** it serves traffic normally and does not retry exports against a default endpoint noisily
+
+#### Scenario: Telemetry failure
+- **WHEN** the collector is unreachable
+- **THEN** ingestion responses and worker processing are unaffected
+
+### Requirement: Service metrics
+The system SHALL emit metrics for records accepted, queue depth, and job duration and failures, in addition to HTTP and runtime metrics.
+
+#### Scenario: Batch accepted
+- **WHEN** an API replica accepts a batch of N records
+- **THEN** the accepted-records counter increases by N
+
+#### Scenario: Job fails
+- **WHEN** a worker job throws
+- **THEN** the failed-jobs counter increases
+
+### Requirement: Log correlation
+Application log lines written while a span is active SHALL include `trace_id` and `span_id`.
+
+#### Scenario: Log inside a request
+- **WHEN** the API logs while handling a request
+- **THEN** the JSON line contains that request's trace id
+
+### Requirement: Export to Dash0 without committed secrets
+The compose stack SHALL export telemetry to Dash0 through a collector using a token and endpoint read from an untracked `.env`; the repository SHALL contain only `.env.example` with placeholders.
+
+#### Scenario: Stack started with credentials
+- **WHEN** `.env` holds a valid token and endpoint and `make up` runs
+- **THEN** traces and metrics from api, worker and the collector's infra receivers appear in Dash0
+
+#### Scenario: Stack started without credentials
+- **WHEN** `.env` is absent
+- **THEN** `make up` still starts the stack and the collector logs telemetry locally instead of exporting
