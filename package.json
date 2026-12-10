@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "harness": "tsx harness/run.ts"
+    "harness": "tsx harness/run.ts",
+    "harness:ui": "tsx harness/ui/server.ts"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",

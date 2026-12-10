@@ -1,0 +1,1377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request harness</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --surface-alt: #f0f2f5;
+    --text: #1c2026;
+    --muted: #5f6672;
+    --border: #d8dce3;
+    --accent: #2456d3;
+    --accent-text: #ffffff;
+    --focus: #2456d3;
+    --pass: #15803d;
+    --fail: #b42318;
+    --fail-bg: #fdf0ee;
+    --idle: #9aa1ad;
+    --input-bg: #ffffff;
+    --lvl-debug: #9aa1ad;
+    --lvl-info: #2456d3;
+    --lvl-warn: #b26a00;
+    --lvl-error: #c62828;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-alt: #1d2129;
+      --text: #e6e8ec;
+      --muted: #9aa3b2;
+      --border: #2b303b;
+      --accent: #5b8cff;
+      --accent-text: #0b1020;
+      --focus: #7ea6ff;
+      --pass: #4ade80;
+      --fail: #f87171;
+      --fail-bg: #2a1718;
+      --idle: #5b6270;
+      --input-bg: #0f1115;
+      --lvl-debug: #6b7280;
+      --lvl-info: #5b8cff;
+      --lvl-warn: #f0b429;
+      --lvl-error: #f87171;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .page {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+
+  h1 {
+    font-size: 1.35rem;
+    font-weight: 650;
+    margin: 0 0 16px;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* Form row */
+  .form-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 240px;
+    min-width: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .field input {
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--text);
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    min-width: 0;
+  }
+
+  .field input:disabled {
+    opacity: 0.6;
+  }
+
+  /* Buttons */
+  .btn {
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  .btn.small {
+    padding: 3px 10px;
+    font-size: 0.85rem;
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Traffic is on: the button turns into a red-outlined Stop. */
+  .btn.stop {
+    color: var(--fail);
+    border-color: var(--fail);
+  }
+
+  .field.narrow {
+    flex: 0 0 auto;
+    width: 6.5rem;
+  }
+
+  .field.narrow input {
+    width: 100%;
+  }
+
+  /* Banner */
+  .banner {
+    margin-top: 16px;
+    padding: 10px 14px;
+    border: 1px solid var(--fail);
+    border-radius: 8px;
+    background: var(--fail-bg);
+    color: var(--fail);
+    overflow-wrap: anywhere;
+  }
+
+  /* Simulated traffic panel */
+  .traffic {
+    margin-top: 16px;
+    padding: 14px 16px;
+  }
+
+  .traffic-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    margin-bottom: 12px;
+  }
+
+  .traffic-title {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+  }
+
+  .traffic-target {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .traffic .ok {
+    color: var(--pass);
+    font-weight: 600;
+  }
+
+  .traffic .bad {
+    color: var(--fail);
+    font-weight: 600;
+  }
+
+  .tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .tile {
+    flex: 1 1 130px;
+    min-width: 0;
+    padding: 8px 10px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .tile-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+  }
+
+  .tile-value {
+    display: block;
+    font-size: 1.15rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  /* Level mix: one stacked bar and a legend. */
+  .levels {
+    margin-bottom: 14px;
+  }
+
+  .level-bar {
+    display: flex;
+    height: 8px;
+    overflow: hidden;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+
+  .seg {
+    height: 100%;
+  }
+
+  .lvl-debug { background: var(--lvl-debug); }
+  .lvl-info { background: var(--lvl-info); }
+  .lvl-warn { background: var(--lvl-warn); }
+  .lvl-error { background: var(--lvl-error); }
+
+  .legend {
+    margin: 6px 0 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .swatch {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 4px;
+    border-radius: 2px;
+    vertical-align: middle;
+  }
+
+  .sub {
+    margin: 0 0 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .recent-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  table.recent {
+    min-width: 520px;
+  }
+
+  .recent th {
+    background: var(--surface-alt);
+  }
+
+  .recent td {
+    padding: 7px 12px;
+  }
+
+  .recent tbody tr + tr td {
+    border-top: 1px solid var(--border);
+  }
+
+  .recent .empty {
+    color: var(--muted);
+  }
+
+  .last {
+    margin-top: 14px;
+  }
+
+  .last summary {
+    cursor: pointer;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  .last .request {
+    margin-top: 8px;
+  }
+
+  /* Summary and toolbar */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 20px 0 10px;
+  }
+
+  .summary {
+    margin: 0;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .summary .ok { color: var(--pass); font-weight: 600; }
+  .summary .bad { color: var(--fail); font-weight: 600; }
+
+  /* Table */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    min-width: 640px;
+    border-collapse: collapse;
+  }
+
+  th {
+    text-align: left;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    background: var(--surface-alt);
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 10px 12px;
+    vertical-align: middle;
+  }
+
+  /* Each scenario is a group (its row plus an optional detail row); the top border separates groups. */
+  tbody tr.scenario-row:not(:first-child) td {
+    border-top: 1px solid var(--border);
+  }
+
+  .detail-cell {
+    padding: 0 12px 12px 64px;
+  }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.85rem;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .scenario {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .scenario-text {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .name {
+    font-weight: 550;
+    overflow-wrap: anywhere;
+  }
+
+  /* Disclosure button: the chevron turns to point down when expanded. */
+  .toggle {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    margin: -2px 0 0 -4px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .toggle:hover {
+    color: var(--text);
+    background: var(--surface-alt);
+  }
+
+  .chev {
+    display: inline-block;
+    transition: transform 0.15s ease;
+  }
+
+  .toggle[aria-expanded="true"] .chev {
+    transform: rotate(90deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chev { transition: none; }
+  }
+
+  /* Request detail */
+  .request {
+    margin: 0;
+    padding: 10px 12px;
+    max-width: 100%;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 320px;
+    overflow: auto;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .req-method {
+    font-weight: 700;
+  }
+
+  .req-name,
+  .req-muted {
+    color: var(--muted);
+  }
+
+  .error {
+    margin-top: 2px;
+    font-size: 0.8rem;
+    color: var(--fail);
+    overflow-wrap: anywhere;
+  }
+
+  .badge {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border-radius: 999px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .status {
+    width: 40px;
+    text-align: center;
+  }
+
+  .run {
+    text-align: right;
+    width: 1%;
+  }
+
+  /* Status dot and spinner */
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--idle);
+  }
+
+  .spinner {
+    display: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spinner { animation-duration: 3s; }
+  }
+
+  tr[data-state="pass"] .dot { background: var(--pass); }
+  tr[data-state="fail"] .dot { background: var(--fail); }
+  tr[data-state="pass"] .actual { color: var(--pass); font-weight: 600; }
+  tr[data-state="fail"] .actual { color: var(--fail); font-weight: 600; }
+
+  tr[data-pending] .dot { display: none; }
+  tr[data-pending] .spinner { display: inline-block; }
+  tr[data-pending] td { opacity: 0.55; }
+
+  /* Traffic status: a pulsing dot while requests are being sent. */
+  .live-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--pass);
+    vertical-align: middle;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.75); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live-dot { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <h1>Request harness</h1>
+
+  <form id="run-form" class="form-row">
+    <label class="field">
+      <span>Base URL</span>
+      <input id="base-url" type="url" required disabled>
+    </label>
+    <label class="field">
+      <span>API key</span>
+      <input id="api-key" type="text" autocomplete="off" spellcheck="false" disabled>
+    </label>
+    <button id="run-all" class="btn primary" type="submit" disabled>Run all</button>
+    <label class="field narrow">
+      <span>Requests/s</span>
+      <input id="rate" type="number" min="0.2" max="5" step="0.1" value="2" inputmode="decimal" disabled>
+    </label>
+    <button id="simulate" class="btn" type="button" aria-pressed="false" disabled>Simulate traffic</button>
+  </form>
+
+  <div id="error-banner" class="banner" role="alert" hidden></div>
+
+  <section id="traffic" class="card traffic" aria-labelledby="traffic-title" hidden>
+    <div class="traffic-head">
+      <h2 id="traffic-title" class="traffic-title">
+        <span id="traffic-dot" class="live-dot" aria-hidden="true" hidden></span>
+        <span id="traffic-state">Traffic stopped</span>
+      </h2>
+      <p id="traffic-target" class="traffic-target"></p>
+    </div>
+
+    <div class="tiles">
+      <div class="tile"><span class="tile-label">Running for</span><span id="t-elapsed" class="tile-value">—</span></div>
+      <div class="tile"><span class="tile-label">Requests</span><span id="t-requests" class="tile-value">—</span></div>
+      <div class="tile"><span class="tile-label">Records</span><span id="t-records" class="tile-value">—</span></div>
+      <div class="tile"><span class="tile-label">Actual rate</span><span id="t-rate" class="tile-value">—</span></div>
+      <div class="tile"><span class="tile-label">Accepted</span><span id="t-accepted" class="tile-value ok">—</span></div>
+      <div class="tile"><span class="tile-label">Other responses</span><span id="t-other" class="tile-value">—</span></div>
+    </div>
+
+    <div class="levels">
+      <div id="level-bar" class="level-bar" role="img" aria-label="No records yet"></div>
+      <p id="level-legend" class="legend"></p>
+    </div>
+
+    <h3 class="sub">Recent requests</h3>
+    <div class="recent-wrap">
+      <table class="recent">
+        <caption class="sr-only">Recent requests, newest first</caption>
+        <thead>
+          <tr>
+            <th scope="col">Time</th>
+            <th scope="col">Records</th>
+            <th scope="col">Levels</th>
+            <th scope="col">Status</th>
+            <th scope="col">Latency</th>
+          </tr>
+        </thead>
+        <tbody id="recent-rows"></tbody>
+      </table>
+    </div>
+
+    <details id="last" class="last">
+      <summary>Last request sent</summary>
+      <pre id="last-pre" class="request" tabindex="0">Nothing sent yet.</pre>
+    </details>
+  </section>
+
+  <div class="toolbar">
+    <p id="summary" class="summary" aria-live="polite">Loading scenarios…</p>
+    <button id="expand-all" class="btn small" type="button" disabled>Expand all</button>
+  </div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Scenarios and their results</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="status"><span class="sr-only">Status</span></th>
+            <th scope="col">Scenario</th>
+            <th scope="col">Request</th>
+            <th scope="col">Expected</th>
+            <th scope="col">Actual</th>
+            <th scope="col"><span class="sr-only">Run</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const form = document.getElementById('run-form');
+  const baseUrlInput = document.getElementById('base-url');
+  const apiKeyInput = document.getElementById('api-key');
+  const runAllButton = document.getElementById('run-all');
+  const summaryEl = document.getElementById('summary');
+  const bannerEl = document.getElementById('error-banner');
+  const tbody = document.getElementById('rows');
+  const expandAllButton = document.getElementById('expand-all');
+  const rateInput = document.getElementById('rate');
+  const simulateButton = document.getElementById('simulate');
+  const trafficPanel = document.getElementById('traffic');
+  const trafficDot = document.getElementById('traffic-dot');
+  const trafficState = document.getElementById('traffic-state');
+  const trafficTarget = document.getElementById('traffic-target');
+  const elapsedEl = document.getElementById('t-elapsed');
+  const requestsEl = document.getElementById('t-requests');
+  const recordsEl = document.getElementById('t-records');
+  const rateEl = document.getElementById('t-rate');
+  const acceptedEl = document.getElementById('t-accepted');
+  const otherEl = document.getElementById('t-other');
+  const levelBar = document.getElementById('level-bar');
+  const levelLegend = document.getElementById('level-legend');
+  const recentRows = document.getElementById('recent-rows');
+  const lastPre = document.getElementById('last-pre');
+
+  const TRAFFIC_POLL_MS = 1000;
+  const RATE_MIN = 0.2;
+  const RATE_MAX = 5;
+  const RECENT_ROWS_SHOWN = 10;
+  const LEVEL_NAMES = ['debug', 'info', 'warn', 'error'];
+
+  /** One entry per scenario, in API order. */
+  let rows = [];
+  let lastDurationMs = null;
+  /** A manual run is in flight. */
+  let busy = false;
+  /** Last status from /api/traffic, or null until the first one. */
+  let traffic = null;
+  /** A stop request is in flight. */
+  let stopPending = false;
+  let trafficTimer = null;
+  /** When the page first saw the traffic stop; the running time stops growing then. */
+  let stoppedAtMs = null;
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+    return node;
+  }
+
+  function showBanner(message) {
+    bannerEl.textContent = message;
+    bannerEl.hidden = false;
+  }
+
+  function hideBanner() {
+    bannerEl.textContent = '';
+    bannerEl.hidden = true;
+  }
+
+  /** Fetches JSON from the UI server; throws an Error with a readable message on failure. */
+  async function request(url, init) {
+    let res;
+    try {
+      res = await fetch(url, init);
+    } catch (err) {
+      throw new Error(`Cannot reach the harness server (${err.message}).`);
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error((data && data.error) || `Request failed with HTTP ${res.status}.`);
+    }
+    if (!data) {
+      throw new Error('Unexpected response from the harness server.');
+    }
+    return data;
+  }
+
+  function postJson(url, body) {
+    return request(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  /** Running, or finishing the request that was in flight when it was stopped. */
+  function trafficOn() {
+    return traffic !== null && (traffic.running || traffic.busy);
+  }
+
+  function trafficRunning() {
+    return traffic !== null && traffic.running;
+  }
+
+  /** Stop was clicked, or the server is still finishing its last request. */
+  function trafficStopping() {
+    return stopPending || (traffic !== null && !traffic.running && traffic.busy);
+  }
+
+  /** Sets the controls for the current state: a manual run or traffic locks the run inputs. */
+  function updateControls() {
+    const on = trafficOn();
+    const locked = busy || on;
+    runAllButton.disabled = locked;
+    baseUrlInput.disabled = locked;
+    apiKeyInput.disabled = locked;
+    rateInput.disabled = on;
+    for (const row of rows) {
+      row.runButton.disabled = locked;
+    }
+    simulateButton.disabled = busy || trafficStopping() || (!on && rows.length === 0);
+    simulateButton.textContent = on ? 'Stop traffic' : 'Simulate traffic';
+    simulateButton.setAttribute('aria-pressed', String(on));
+    simulateButton.classList.toggle('stop', on);
+  }
+
+  function setBusy(on) {
+    busy = on;
+    updateControls();
+  }
+
+  function actualText(row) {
+    if (row.state === 'idle') {
+      return '—';
+    }
+    if (row.actualStatus === null || row.actualStatus === undefined) {
+      return 'no response';
+    }
+    return String(row.actualStatus);
+  }
+
+  function renderRow(row) {
+    row.tr.dataset.state = row.state;
+    row.tr.toggleAttribute('data-pending', row.pending);
+    row.tr.setAttribute('aria-busy', String(row.pending));
+    row.actualCell.textContent = actualText(row);
+    row.errorEl.textContent = row.error;
+    row.errorEl.hidden = !(row.state === 'fail' && row.error);
+  }
+
+  /** The base URL as sent: trimmed, with one trailing slash removed. */
+  function currentBaseUrl() {
+    return baseUrlInput.value.trim().replace(/\/$/, '');
+  }
+
+  /** Joins lines of nodes with newline text nodes; an empty line is an empty array. */
+  function joinLines(lines) {
+    const nodes = [];
+    lines.forEach((line, i) => {
+      if (i > 0) {
+        nodes.push('\n');
+      }
+      nodes.push(...line);
+    });
+    return nodes;
+  }
+
+  /** Renders the raw HTTP request for one row into its detail <pre>. Text nodes only. */
+  function renderRequest(row) {
+    const { scenario } = row;
+    const apiKey = apiKeyInput.value;
+    const lines = [];
+
+    const requestLine = [el('span', 'req-method', scenario.method), ` ${currentBaseUrl()}${scenario.path}`];
+    if (scenario.repeat > 1) {
+      requestLine.push('  ', el('span', 'req-muted', `×${scenario.repeat} concurrent`));
+    }
+    lines.push(requestLine);
+
+    for (const [name, value] of Object.entries(scenario.headers)) {
+      lines.push([el('span', 'req-name', name), `: ${value}`]);
+    }
+
+    if (scenario.sendsApiKey) {
+      const authLine = [el('span', 'req-name', 'Authorization'), `: Bearer ${apiKey}`];
+      if (apiKey === '') {
+        authLine.push(el('span', 'req-muted', " (empty: the server's default key is used)"));
+      }
+      lines.push(authLine);
+    }
+
+    if (scenario.body !== null) {
+      lines.push([]);
+      lines.push([scenario.body]);
+      if (scenario.bodyTruncated) {
+        const total = scenario.bodyBytes.toLocaleString();
+        lines.push([el('span', 'req-muted', `… truncated, ${total} bytes in total`)]);
+      }
+    } else {
+      lines.push([]);
+      lines.push([el('span', 'req-muted', '(no body)')]);
+    }
+
+    row.requestPre.replaceChildren(...joinLines(lines));
+  }
+
+  function renderAllRequests() {
+    for (const row of rows) {
+      renderRequest(row);
+    }
+  }
+
+  function setExpanded(row, open) {
+    row.expanded = open;
+    row.toggleButton.setAttribute('aria-expanded', String(open));
+    row.detailTr.hidden = !open;
+  }
+
+  /** Keeps the Expand all / Collapse all label in step with the rows. */
+  function renderExpandAll() {
+    const allOpen = rows.length > 0 && rows.every((row) => row.expanded);
+    expandAllButton.textContent = allOpen ? 'Collapse all' : 'Expand all';
+  }
+
+  function buildRow(scenario, index) {
+    const tr = el('tr', 'scenario-row');
+    const detailId = `request-detail-${index}`;
+
+    const statusCell = el('td', 'status');
+    statusCell.setAttribute('aria-hidden', 'true');
+    statusCell.append(el('span', 'dot'), el('span', 'spinner'));
+
+    const errorEl = el('div', 'error');
+    const toggleButton = el('button', 'toggle');
+    toggleButton.type = 'button';
+    toggleButton.setAttribute('aria-expanded', 'false');
+    toggleButton.setAttribute('aria-controls', detailId);
+    toggleButton.setAttribute('aria-label', `Show request for ${scenario.name}`);
+    toggleButton.append(el('span', 'chev', '▸'));
+    const scenarioText = el('div', 'scenario-text');
+    scenarioText.append(el('div', 'name', scenario.name), errorEl);
+    const scenarioBox = el('div', 'scenario');
+    scenarioBox.append(toggleButton, scenarioText);
+    const nameCell = el('td');
+    nameCell.append(scenarioBox);
+
+    const requestCell = el('td');
+    requestCell.append(el('code', null, `${scenario.method} ${scenario.path}`));
+    if (scenario.repeat > 1) {
+      requestCell.append(' ', el('span', 'badge', `×${scenario.repeat}`));
+    }
+
+    const expectedCell = el('td', 'num', String(scenario.expectStatus));
+    const actualCell = el('td', 'num actual');
+
+    const runButton = el('button', 'btn small', 'Run');
+    runButton.type = 'button';
+    runButton.setAttribute('aria-label', `Run ${scenario.name}`);
+    const runCell = el('td', 'run');
+    runCell.append(runButton);
+
+    tr.append(statusCell, nameCell, requestCell, expectedCell, actualCell, runCell);
+
+    const requestPre = el('pre', 'request');
+    requestPre.tabIndex = 0;
+    const detailTr = el('tr', 'detail-row');
+    detailTr.id = detailId;
+    detailTr.hidden = true;
+    const detailCell = el('td', 'detail-cell');
+    detailCell.colSpan = 6;
+    detailCell.append(requestPre);
+    detailTr.append(detailCell);
+
+    const row = {
+      scenario,
+      state: 'idle',
+      actualStatus: null,
+      error: '',
+      pending: false,
+      expanded: false,
+      tr,
+      detailTr,
+      toggleButton,
+      requestPre,
+      actualCell,
+      errorEl,
+      runButton,
+    };
+    toggleButton.addEventListener('click', () => {
+      setExpanded(row, !row.expanded);
+      renderExpandAll();
+    });
+    runButton.addEventListener('click', () => run(scenario.name));
+    renderRow(row);
+    renderRequest(row);
+    return row;
+  }
+
+  function setPending(row, pending) {
+    row.pending = pending;
+    renderRow(row);
+  }
+
+  function applyResult(row, result) {
+    row.state = result.passed ? 'pass' : 'fail';
+    row.actualStatus = result.actualStatus;
+    row.error = result.error || '';
+    renderRow(row);
+  }
+
+  function renderSummary() {
+    summaryEl.replaceChildren();
+    if (lastDurationMs === null) {
+      summaryEl.textContent = `${rows.length} scenarios · not run yet`;
+      return;
+    }
+    const passed = rows.filter((row) => row.state === 'pass').length;
+    const failed = rows.filter((row) => row.state === 'fail').length;
+    summaryEl.append(
+      el('span', passed > 0 ? 'ok' : null, `${passed} passed`),
+      ' · ',
+      el('span', failed > 0 ? 'bad' : null, `${failed} failed`),
+      ` · ${(lastDurationMs / 1000).toFixed(1)}s`,
+    );
+  }
+
+  /** Runs one scenario by name, or every scenario when name is null. */
+  async function run(name) {
+    if (busy || trafficOn()) {
+      return;
+    }
+    const targets = name === null ? rows : rows.filter((row) => row.scenario.name === name);
+    const body = { baseUrl: baseUrlInput.value.trim(), apiKey: apiKeyInput.value };
+    if (name !== null) {
+      body.name = name;
+    }
+
+    hideBanner();
+    setBusy(true);
+    for (const row of targets) {
+      setPending(row, true);
+    }
+    try {
+      const data = await request('/api/run', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!Array.isArray(data.results)) {
+        throw new Error('Unexpected response from the harness server.');
+      }
+      for (const result of data.results) {
+        const row = rows.find((candidate) => candidate.scenario.name === result.name);
+        if (row) {
+          applyResult(row, result);
+        }
+      }
+      lastDurationMs = data.durationMs;
+    } catch (err) {
+      showBanner(err.message);
+    } finally {
+      for (const row of targets) {
+        setPending(row, false);
+      }
+      setBusy(false);
+      renderSummary();
+    }
+  }
+
+  /* Simulated traffic: the server sends, the page shows its status. */
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  /** mm:ss, or h:mm:ss from one hour on. */
+  function formatElapsed(ms) {
+    const total = Math.floor(ms / 1000);
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    return hours > 0 ? `${hours}:${pad2(minutes)}:${pad2(seconds)}` : `${pad2(minutes)}:${pad2(seconds)}`;
+  }
+
+  /** Milliseconds since the traffic started, or null before it has. Stops growing once the traffic has stopped. */
+  function elapsedMsOf(status) {
+    if (!status.startedAt) {
+      return null;
+    }
+    const end = status.running ? Date.now() : stoppedAtMs;
+    return Math.max(0, end - Date.parse(status.startedAt));
+  }
+
+  /** Non-202 responses, including requests that got no response, with a title that lists each one. */
+  function otherResponses(status) {
+    const parts = [];
+    let total = status.noResponse;
+    for (const [code, count] of Object.entries(status.byStatus)) {
+      if (code !== '202') {
+        total += count;
+        parts.push(`${code}: ${count}`);
+      }
+    }
+    if (status.noResponse > 0) {
+      parts.push(`no response: ${status.noResponse}`);
+    }
+    return { total, title: parts.length > 0 ? parts.join(', ') : 'None' };
+  }
+
+  function renderTrafficHead(status) {
+    const stopping = trafficStopping();
+    trafficDot.hidden = !status.running || stopping;
+    if (stopping) {
+      trafficState.textContent = 'Stopping… finishing the last request';
+    } else if (status.running) {
+      trafficState.textContent = 'Simulating production traffic';
+    } else {
+      trafficState.textContent = 'Traffic stopped';
+    }
+    // The server clears its settings once stopped, so a stopped panel names where the last request went instead.
+    if (status.baseUrl !== null && status.ratePerSec !== null) {
+      const base = status.baseUrl.replace(/\/+$/, '');
+      trafficTarget.textContent = `to ${base}/logs/json · target ${status.ratePerSec} req/s`;
+    } else {
+      trafficTarget.textContent = status.lastRequest ? `sent to ${status.lastRequest.url}` : '';
+    }
+  }
+
+  function renderTrafficTotals(status) {
+    const elapsedMs = elapsedMsOf(status);
+    elapsedEl.textContent = elapsedMs === null ? '—' : formatElapsed(elapsedMs);
+    requestsEl.textContent = status.requests.toLocaleString();
+    recordsEl.textContent = status.records.toLocaleString();
+    const seconds = elapsedMs === null ? 0 : elapsedMs / 1000;
+    rateEl.textContent = seconds > 0 ? `${(status.requests / seconds).toFixed(1)} req/s` : '—';
+    acceptedEl.textContent = (status.byStatus['202'] ?? 0).toLocaleString();
+    const other = otherResponses(status);
+    otherEl.textContent = other.total.toLocaleString();
+    otherEl.classList.toggle('bad', other.total > 0);
+    otherEl.title = other.title;
+  }
+
+  function renderLevels(levels) {
+    const total = LEVEL_NAMES.reduce((sum, name) => sum + levels[name], 0);
+    levelBar.setAttribute(
+      'aria-label',
+      total > 0 ? `Levels: ${LEVEL_NAMES.map((name) => `${levels[name]} ${name}`).join(', ')}` : 'No records yet',
+    );
+    levelBar.replaceChildren(
+      ...LEVEL_NAMES.filter((name) => levels[name] > 0).map((name) => {
+        const seg = el('span', `seg lvl-${name}`);
+        seg.style.width = `${(levels[name] / total) * 100}%`;
+        seg.title = `${name} ${levels[name]}`;
+        return seg;
+      }),
+    );
+    const legend = [];
+    LEVEL_NAMES.forEach((name, i) => {
+      if (i > 0) {
+        legend.push(' · ');
+      }
+      legend.push(el('span', `swatch lvl-${name}`), `${name} ${levels[name].toLocaleString()}`);
+    });
+    levelLegend.replaceChildren(...legend);
+  }
+
+  function statusCell(entry) {
+    const cell = el('td');
+    if (entry.status === null) {
+      cell.append(el('span', 'bad', 'no response'));
+      if (entry.error) {
+        cell.append(el('div', 'error', entry.error));
+      }
+    } else {
+      cell.append(el('span', entry.status === 202 ? 'ok' : 'bad', String(entry.status)));
+    }
+    return cell;
+  }
+
+  function recentRow(entry) {
+    const tr = el('tr');
+    const levelText = LEVEL_NAMES.filter((name) => entry.levels[name] > 0)
+      .map((name) => `${entry.levels[name]} ${name}`)
+      .join(' · ');
+    tr.append(
+      el('td', 'num', new Date(entry.at).toLocaleTimeString()),
+      el('td', 'num', String(entry.records)),
+      el('td', null, levelText || '—'),
+      statusCell(entry),
+      el('td', 'num', `${entry.latencyMs} ms`),
+    );
+    return tr;
+  }
+
+  function renderRecent(recent) {
+    if (recent.length === 0) {
+      const tr = el('tr');
+      const cell = el('td', 'empty', 'No requests sent yet.');
+      cell.colSpan = 5;
+      tr.append(cell);
+      recentRows.replaceChildren(tr);
+      return;
+    }
+    recentRows.replaceChildren(...recent.slice(0, RECENT_ROWS_SHOWN).map(recentRow));
+  }
+
+  /** The last request in the raw-HTTP format of the scenario detail view. Only the pre's children change, so the disclosure keeps its state. */
+  function renderLastRequest(last) {
+    if (last === null) {
+      lastPre.textContent = 'Nothing sent yet.';
+      return;
+    }
+    const lines = [[el('span', 'req-method', last.method), ` ${last.url}`]];
+    for (const [name, value] of Object.entries(last.headers)) {
+      lines.push([el('span', 'req-name', name), `: ${value}`]);
+    }
+    lines.push([]);
+    lines.push([last.body]);
+    if (last.bodyTruncated) {
+      lines.push([el('span', 'req-muted', '… truncated')]);
+    }
+    lastPre.replaceChildren(...joinLines(lines));
+  }
+
+  function scheduleTrafficPoll() {
+    clearTimeout(trafficTimer);
+    trafficTimer = setTimeout(pollTraffic, TRAFFIC_POLL_MS);
+  }
+
+  function stopTrafficPoll() {
+    clearTimeout(trafficTimer);
+    trafficTimer = null;
+  }
+
+  /** The one entry point for traffic status: draws the panel, keeps the controls in step, and polls only while traffic is on. */
+  function renderTraffic(status) {
+    if (status.running) {
+      stoppedAtMs = null;
+    } else if (stoppedAtMs === null) {
+      stoppedAtMs = Date.now();
+    }
+    traffic = status;
+    trafficPanel.hidden = false;
+    renderTrafficHead(status);
+    renderTrafficTotals(status);
+    renderLevels(status.levels);
+    renderRecent(status.recent);
+    renderLastRequest(status.lastRequest);
+    updateControls();
+    if (trafficOn()) {
+      scheduleTrafficPoll();
+    } else {
+      stopTrafficPoll();
+    }
+  }
+
+  async function pollTraffic() {
+    trafficTimer = null;
+    let status;
+    try {
+      status = await request('/api/traffic');
+    } catch (err) {
+      // The server may be restarting; keep polling and let the next success clear this.
+      showBanner(err.message);
+      scheduleTrafficPoll();
+      return;
+    }
+    hideBanner();
+    renderTraffic(status);
+  }
+
+  /** The rate from the input, or null when it is not a number from RATE_MIN to RATE_MAX. */
+  function readRate() {
+    const text = rateInput.value.trim();
+    const rate = text === '' ? NaN : Number(text);
+    return Number.isFinite(rate) && rate >= RATE_MIN && rate <= RATE_MAX ? rate : null;
+  }
+
+  async function startTraffic() {
+    if (trafficOn()) {
+      return;
+    }
+    hideBanner();
+    const ratePerSec = readRate();
+    if (ratePerSec === null) {
+      showBanner(`"Requests/s" must be a number from ${RATE_MIN} to ${RATE_MAX}.`);
+      return;
+    }
+    simulateButton.disabled = true;
+    try {
+      const status = await postJson('/api/traffic/start', {
+        baseUrl: baseUrlInput.value.trim(),
+        apiKey: apiKeyInput.value,
+        ratePerSec,
+      });
+      renderTraffic(status);
+    } catch (err) {
+      showBanner(err.message);
+      updateControls();
+    }
+  }
+
+  async function stopTraffic() {
+    if (!trafficRunning() || stopPending) {
+      return;
+    }
+    hideBanner();
+    stopPending = true;
+    updateControls();
+    try {
+      const status = await request('/api/traffic/stop', { method: 'POST' });
+      stopPending = false;
+      renderTraffic(status);
+    } catch (err) {
+      // Still running on the server, so the poll chain keeps the panel in step.
+      stopPending = false;
+      showBanner(err.message);
+      updateControls();
+    }
+  }
+
+  /** On load, joins traffic the server is still running (or finishing after a stop). */
+  async function resumeTrafficIfActive() {
+    let status;
+    try {
+      status = await request('/api/traffic');
+    } catch (err) {
+      showBanner(err.message);
+      return;
+    }
+    if (!status.running && !status.busy) {
+      return;
+    }
+    if (status.baseUrl) {
+      baseUrlInput.value = status.baseUrl;
+    }
+    if (status.ratePerSec !== null) {
+      rateInput.value = status.ratePerSec;
+    }
+    renderTraffic(status);
+  }
+
+  async function init() {
+    try {
+      const data = await request('/api/scenarios');
+      baseUrlInput.value = data.defaults.baseUrl ?? '';
+      apiKeyInput.value = data.defaults.apiKey ?? '';
+      rows = data.scenarios.map(buildRow);
+      tbody.replaceChildren(...rows.flatMap((row) => [row.tr, row.detailTr]));
+      expandAllButton.disabled = rows.length === 0;
+      updateControls();
+      renderExpandAll();
+      renderSummary();
+    } catch (err) {
+      showBanner(err.message);
+      summaryEl.textContent = 'Scenarios could not be loaded.';
+      return;
+    }
+    await resumeTrafficIfActive();
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(null);
+  });
+
+  baseUrlInput.addEventListener('input', renderAllRequests);
+  apiKeyInput.addEventListener('input', renderAllRequests);
+
+  expandAllButton.addEventListener('click', () => {
+    const open = !rows.every((row) => row.expanded);
+    for (const row of rows) {
+      setExpanded(row, open);
+    }
+    renderExpandAll();
+  });
+
+  simulateButton.addEventListener('click', () => {
+    if (trafficOn()) {
+      stopTraffic();
+    } else {
+      startTraffic();
+    }
+  });
+
+  // Enter in the rate field starts traffic rather than submitting the form as a manual run.
+  rateInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      startTraffic();
+    }
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>
