@@ -2,32 +2,38 @@
 
 ## Context
 
-`createRateLimiter({limit, windowMs})` wraps `express-rate-limit` with its default `MemoryStore`. The library already accepts a `store` option, so sharing counters is a store swap, not a rewrite. nginx stickiness was ruled out in the previous change.
+`createRateLimiter({limit, windowMs})` wraps `express-rate-limit` with its default `MemoryStore`. The library already accepts a `store` option, so sharing counters means swapping the store, not rewriting the limiter. nginx stickiness was ruled out in the previous change.
+
+Queue mode (`add-queue-worker`) already gives the API an `ioredis` client on `REDIS_URL` (`enableOfflineQueue: false`, so commands fail fast while Redis is down), and compose already runs `redis:7-alpine` with a healthcheck.
 
 ## Goals / Non-Goals
 
-**Goals:** exact per-key limit across replicas; zero-setup local dev and tests; minimal code.
-**Non-Goals:** Redis security/persistence, HA Redis, sliding windows, Redis-backed key store.
+**Goals:** exact per-key limit across replicas; zero-setup local dev and tests; minimal code; one Redis client library.
+**Non-Goals:** Redis security/persistence, HA Redis, sliding windows, Redis-backed key store, a Redis only for limiting.
 
 ## Decisions
 
-**D1. `rate-limit-redis` + `redis` (node-redis v4+).** The library's maintained Redis store. `new RedisStore({ sendCommand: (...args) => client.sendCommand(args) })`. Counters use the library's own fixed-window script, so semantics match the in-memory store (same 2× edge burst caveat, already documented).
+**D1. `rate-limit-redis` on the existing `ioredis` client.** `new RedisStore({ sendCommand: (command, ...args) => client.call(command, ...args) as Promise<RedisReply> })`. No `redis` (node-redis) dependency: two client libraries for one server is extra code and extra connections for nothing. Counters use the library's fixed-window script, so behaviour matches the in-memory store (same 2× edge burst caveat, already documented).
 
-**D2. Opt-in via `REDIS_URL`.** An env var, like the other deployment settings (`PORT`, `BODY_LIMIT_BYTES`), not part of `service.json`. Unset → in-memory store, so `make dev`, unit tests and the harness integration test need no Redis. Compose sets it.
+**D2. Same `REDIS_URL`.** Queue mode and the shared limiter turn on together. Unset → stdout sink and in-memory store, so `make dev`, unit tests and the harness integration test need no Redis. A separate variable would allow a mix nobody needs (shared limit, stdout sink).
 
-**D3. Wiring.** `limiter.ts`: `createRateLimiter({limit, windowMs}, store?)` passes `store` and `passOnStoreError: true` through. `redisStore.ts`: `createRedisStore(url)` creates the client, `await client.connect()`, returns the store (and `close()`). `AppOptions.rateLimit` stays; `AppOptions` gains optional `rateLimitStore`. `index.ts` builds the store before `listen` when `config.redisUrl` is set; a connect failure rejects and the process exits non-zero (fail fast).
+**D3. Wiring.**
+- `redisStore.ts`: `createRedisStore(client)` returns a `RedisStore` built on that client. It does not connect; the caller owns the client's lifecycle.
+- `limiter.ts`: `createRateLimiter({limit, windowMs}, store?)` passes `store`, `passOnStoreError: true`, and a `logger` that writes JSON lines through `shared/log` (the library's default logs to `console`).
+- `app.ts`: `AppOptions` gains optional `rateLimitStore`.
+- `index.ts`: in queue mode, wait for the client's `ready` event (with a timeout) before building the store and calling `listen`. A connection error or timeout logs a JSON error naming Redis and exits with code 1. The store and the BullMQ `Queue` share the one client (`Queue` issues no blocking commands, so sharing is safe).
 
-**D4. Fail open at runtime.** `passOnStoreError: true` lets requests through when a store call throws. The node-redis client's `error` event is logged as a JSON line (one handler, to avoid an unhandled `error` crash). Rationale: this is a log ingestion service, and dropping logs because the limiter store is down is worse than briefly not limiting. Trade-off: abuse is unthrottled during an outage.
+**D4. Fail open at runtime.** `passOnStoreError: true` lets requests through when a store call throws, and the limiter logger records the error. Because the limiter and the queue use the same Redis, an outage results in the queue's `503` (clients retry), not `202`. Failing open still matters: without it the limiter would turn the outage into a `500`. Trade-off: abuse is not throttled while Redis is down, which is harmless because nothing is being ingested then.
 
-**D5. Compose.** `redis:7-alpine` service, no published port, `api` gets `REDIS_URL=redis://redis:6379` and `depends_on: [redis]`. `api` fails fast if Redis is not reachable at boot, and `restart: unless-stopped` retries it, so a slow Redis start is covered without a healthcheck.
+**D5. Compose.** No change expected: `api` already sets `REDIS_URL=redis://redis:6379` and depends on `redis` with `condition: service_healthy`; `restart: unless-stopped` covers a late Redis.
 
-**D6. Tests.** Unit tests stay Redis-free. Cross-replica behaviour is tested by building **two `createApp` instances sharing one store object** (a shared `MemoryStore` passed via `rateLimitStore`): a burst split across the two apps is limited at `limit` total. Fail-open is tested with a store stub whose `increment` rejects → request still `202`. The Redis wiring itself is verified manually with Docker (`make scale N=3 && make harness`).
+**D6. Tests.** Unit tests stay Redis-free. Cross-replica behaviour: **two `createApp` instances sharing one counter** (a small in-test store over a shared `Map`; a single `MemoryStore` instance passed to two limiters trips `express-rate-limit`'s `ERR_ERL_STORE_REUSE` validation): a burst split across the two apps is limited at `limit` total. Fail-open: a store whose `increment` rejects → `202`, and the logger writes a JSON error. Following the existing `*.integration.test.ts` convention, a test that runs only when `REDIS_URL` is set builds two apps on two `createRedisStore` instances against real Redis and checks the same split burst. Docker verification covers the rest (`make scale N=3 && make harness`).
 
 ## Risks / Trade-offs
 
-- [Extra network hop per request] → acceptable for the exercise; Redis is local to the compose network.
-- [Fail open during outage] → documented; logged.
-- [Redis is a new single point for limiting only] → ingestion keeps working (D4).
+- [Extra Redis round trip per request] → acceptable; Redis is local to the compose network and already on the request path for enqueue.
+- [Fail open during outage] → documented and logged; ingestion is already returning `503`.
+- [API now refuses to start without Redis in queue mode] → intended (spec); compose ordering and restart policy handle startup order.
 - [Secrets in Redis] → the limiter key is the `apiKeyId`, never the raw API key.
 
 ## Open Questions
