@@ -1,0 +1,43 @@
+# Local collector: receives OTLP from api and worker and prints telemetry to the
+# collector log. Nothing leaves the compose network. Default for OTEL_COLLECTOR_CONFIG.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+  # Container CPU, memory, network and I/O per container, read from the Docker API socket.
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 30s
+  # Redis server metrics (clients, memory, commands, keyspace), polled over the compose network.
+  redis:
+    endpoint: redis:6379
+    collection_interval: 30s
+
+processors:
+  # Refuse new data before the collector runs out of memory.
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  # Group telemetry into batches before export.
+  batch:
+
+exporters:
+  # Print received telemetry to stdout (view with `make logs`).
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]
+    metrics:
+      receivers: [otlp, docker_stats, redis]
+      processors: [memory_limiter, batch]
+      exporters: [debug]

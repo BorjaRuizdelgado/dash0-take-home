@@ -1,0 +1,50 @@
+# Dash0 collector: same receivers and processors as local.yaml, but exports to Dash0
+# over OTLP/gRPC. The debug exporter stays on so telemetry is also printed locally.
+# Set DASH0_ENDPOINT and DASH0_AUTH_TOKEN in the environment (for example .env); never commit values here.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+  # Container CPU, memory, network and I/O per container, read from the Docker API socket.
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 30s
+  # Redis server metrics (clients, memory, commands, keyspace), polled over the compose network.
+  redis:
+    endpoint: redis:6379
+    collection_interval: 30s
+
+processors:
+  # Refuse new data before the collector runs out of memory.
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  # Group telemetry into batches before export.
+  batch:
+
+exporters:
+  # Send telemetry to Dash0. TLS is on by default; retry and sending queue use defaults.
+  otlp/dash0:
+    endpoint: ${env:DASH0_ENDPOINT}
+    headers:
+      # Bearer token read from the environment at startup.
+      Authorization: "Bearer ${env:DASH0_AUTH_TOKEN}"
+  # Print received telemetry to stdout as well.
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/dash0, debug]
+    metrics:
+      receivers: [otlp, docker_stats, redis]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/dash0, debug]

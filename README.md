@@ -1,6 +1,6 @@
 # Log ingestion service
 
-HTTP service that ingests batches of structured logs. The exercise statement is in [docs/statement.md](docs/statement.md); known issues are in [docs/known-issues.md](docs/known-issues.md).
+HTTP service that ingests batches of structured logs. The exercise statement is in [docs/statement.md](docs/statement.md); known issues are in [docs/known-issues.md](docs/known-issues.md), and tracing and telemetry configuration is in [docs/observability.md](docs/observability.md).
 
 ## Quick start
 
@@ -10,12 +10,17 @@ All day-to-day work goes through the Makefile. Run `make help` to list the targe
 make install      # install dependencies (frozen lockfile)
 make check        # lint + typecheck + tests
 make dev          # run on the host in watch mode (http://localhost:3003)
-make up           # build and start api + nginx in Docker (http://localhost:8080)
+make up           # build and start api, worker, redis, otel-collector + nginx (telemetry in docs/observability.md)
 make scale N=3    # run three api replicas behind nginx and three workers (W=<n> sets workers)
 make logs         # follow container logs (Ctrl-C to stop)
 make harness      # send the request scenarios to http://localhost:8080
 make down         # stop and remove the compose stack
+make otel-validate # validate the OpenTelemetry Collector configs (needs docker)
 ```
+
+## Observability
+
+Traces follow each request from the API through the Redis queue to the worker, and metrics cover the API, the queue and the worker, plus Redis and per-container stats. Log lines carry the trace and span ids, so a log can be matched to its trace. All telemetry goes to the `otel-collector` service. By default it only prints to its log (`collector/local.yaml`, nothing leaves Docker). To send to Dash0, copy `.env.example` to `.env` (untracked), fill in your endpoint and token, and keep `OTEL_COLLECTOR_CONFIG=dash0.yaml`. Details and the metric list are in [docs/observability.md](docs/observability.md).
 
 ## Code quality
 
@@ -43,7 +48,7 @@ make test       # vitest run
 The service runs as a multi-stage image (`Dockerfile`: build with `tsc`, then a runtime image with production dependencies running `node dist/api/index.js` as a non-root user). `docker-compose.yml` starts the `api` service with no host port, and an `nginx` load balancer published on `localhost:8080`. nginx resolves `api` through Docker's DNS on each request, so replicas added with `--scale` are picked up without a reload.
 
 ```sh
-make up          # build the image and start api + nginx on http://localhost:8080
+make up          # build the image and start api, worker, redis, otel-collector and nginx on http://localhost:8080
 make scale N=3   # three api replicas behind nginx and three workers (W=<n> sets the worker count)
 make logs        # follow the accepted-record lines from every replica
 make down        # stop and remove the stack
@@ -102,11 +107,13 @@ Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` o
 | `REDIS_URL` | API | unset | Set it to enable queue mode. Unset, the API prints records to STDOUT. |
 | `REDIS_URL` | worker | none | Required. The worker refuses to start without it. |
 | `WORKER_CONCURRENCY` | worker | `5` | Jobs processed in parallel per worker process. |
+| `WORKER_FAILURE_RATE` | worker | `0` | Share of attempts (0–1) that fail on purpose, to exercise retries. |
 
 Behaviour:
 
-- Up to 3 attempts per record, with a fixed 1 s backoff between attempts.
+- Up to 3 retries per record (4 attempts in total), with a fixed 1 s backoff between attempts.
 - Failed jobs are kept (last 1000) in BullMQ's failed set.
+- To see failures and retries, send a record with `"meta": {"simulateFailure": true}` (it fails every attempt) or set `WORKER_FAILURE_RATE` (see [docs/observability.md](docs/observability.md#triggering-failures)).
 - Concurrency is 5 per worker by default.
 - The worker shuts down gracefully on `SIGTERM`.
 - A killed worker's in-flight jobs are picked up again after BullMQ's stalled-job check (about 30 s).

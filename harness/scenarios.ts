@@ -42,6 +42,8 @@ export const scenarios: Scenario[] = [
     jsonPost('single record', [record({ meta: { service: 'disk-monitor' } })], 202),
     jsonPost('single record without meta', [record()], 202),
     jsonPost('batch of three', [record(), record({ level: 'warn' }), record({ level: 'error', meta: { service: 'api' } })], 202),
+    // Accepted by the API; the worker then fails all 4 attempts (1 try plus 3 retries), which exercises retries and error spans.
+    jsonPost('simulated failure', [record({ level: 'error', meta: { service: 'harness', simulateFailure: true } })], 202),
     jsonPost('bad JSON', '[{"timestamp":', 400),
     jsonPost('non-array object', record(), 400),
     jsonPost('empty array', [], 400),

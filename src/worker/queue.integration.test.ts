@@ -76,12 +76,12 @@ describe.skipIf(!process.env.REDIS_URL)('log queue against real Redis', () => {
     });
 
     describe('retries', () => {
-        it('retries a flaky processor until it succeeds on attempt 3', async () => {
+        it('retries a flaky processor until it succeeds on attempt 4', async () => {
             const attemptsSeen: number[] = [];
             const written: LogRecord[] = [];
             const w = startWorker(async (job) => {
                 attemptsSeen.push(job.attemptsMade);
-                if (job.attemptsMade < 2) {
+                if (job.attemptsMade < 3) {
                     throw new Error(`flaky failure on attempt ${job.attemptsMade + 1}`);
                 }
                 written.push(job.data);
@@ -91,25 +91,25 @@ describe.skipIf(!process.env.REDIS_URL)('log queue against real Redis', () => {
             await enqueue(queue, [record]);
             await completed;
 
-            expect(attemptsSeen).toHaveLength(3);
+            expect(attemptsSeen).toEqual([0, 1, 2, 3]);
             expect(written).toEqual([record]);
         }, TEST_TIMEOUT_MS);
 
-        it('moves an always-failing job to the failed set after 3 attempts and stops retrying', async () => {
+        it('moves an always-failing job to the failed set after 4 attempts and stops retrying', async () => {
             const processor = vi.fn(async (): Promise<void> => {
                 throw new Error('always failing');
             });
             const w = startWorker(processor);
-            const failedFinal = waitForWorkerEvent(w, 'failed', (job) => job?.attemptsMade === 3);
+            const failedFinal = waitForWorkerEvent(w, 'failed', (job) => job?.attemptsMade === 4);
 
             await enqueue(queue, [record]);
             await failedFinal;
 
-            expect(processor).toHaveBeenCalledTimes(3);
+            expect(processor).toHaveBeenCalledTimes(4);
             expect(await queue.getFailedCount()).toBe(1);
 
             await new Promise((resolve) => setTimeout(resolve, 1500));
-            expect(processor).toHaveBeenCalledTimes(3);
+            expect(processor).toHaveBeenCalledTimes(4);
         }, TEST_TIMEOUT_MS);
     });
 

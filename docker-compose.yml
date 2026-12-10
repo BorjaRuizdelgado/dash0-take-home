@@ -6,11 +6,18 @@ services:
     # No container_name and no host port: replicas can be scaled freely.
     expose:
       - "3003"
+    # Telemetry goes to the local otel-collector by default; set OTEL_SDK_DISABLED=true to turn it off (see docs/observability.md).
     environment:
       REDIS_URL: redis://redis:6379
+      OTEL_SERVICE_NAME: log-api
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DEPLOY_ENV:-local}
     depends_on:
       redis:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     restart: unless-stopped
 
   worker:
@@ -19,12 +26,21 @@ services:
     image: dash0-log-service
     # No container_name and no ports: scale with `docker compose up --scale worker=N`.
     command: ["node", "dist/worker/index.js"]
+    # Telemetry goes to the local otel-collector by default; set OTEL_SDK_DISABLED=true to turn it off (see docs/observability.md).
     environment:
       REDIS_URL: redis://redis:6379
       WORKER_CONCURRENCY: "5"
+      # Share of attempts that fail on purpose (0-1), to exercise retries. 0 disables it.
+      WORKER_FAILURE_RATE: ${WORKER_FAILURE_RATE:-0}
+      OTEL_SERVICE_NAME: log-worker
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=${DEPLOY_ENV:-local}
     depends_on:
       redis:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     restart: unless-stopped
 
   # Queue backend for api and worker. Internal only, no host port.
@@ -35,6 +51,32 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+    restart: unless-stopped
+
+  # OpenTelemetry Collector: receives OTLP from api and worker. Internal only, no host ports.
+  # OTEL_COLLECTOR_CONFIG picks the file in ./collector: local.yaml (default, debug output) or dash0.yaml (export to Dash0).
+  # Tag is pinned here and in OTELCOL_IMAGE in the Makefile; keep them in sync.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.116.1
+    command: ["--config=/etc/otelcol/${OTEL_COLLECTOR_CONFIG:-local.yaml}"]
+    # Dev/demo only: the docker_stats receiver reads the Docker API through this socket.
+    # Anyone who can reach the Docker API controls the host, and :ro does not limit API calls.
+    # Do not mount the socket in production; drop the receiver and this line instead.
+    volumes:
+      - ./collector:/etc/otelcol:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # The image runs as UID 10001, which cannot open the socket (owner root, mode 660).
+    # Add only the socket's group instead of running as root. On Docker Desktop (macOS) that
+    # group is 0. On Linux it is the host's docker group: set DOCKER_GID to its number
+    # (`stat -c %g /var/run/docker.sock`).
+    group_add:
+      - "${DOCKER_GID:-0}"
+    environment:
+      DASH0_ENDPOINT: ${DASH0_ENDPOINT:-}
+      DASH0_AUTH_TOKEN: ${DASH0_AUTH_TOKEN:-}
+    depends_on:
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   nginx:

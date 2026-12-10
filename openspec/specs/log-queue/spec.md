@@ -31,15 +31,15 @@ A worker SHALL process at most 5 records at the same time (configurable).
 - **THEN** no more than 5 are being processed at any moment and all 20 are eventually processed
 
 ### Requirement: Retries
-If processing a record fails, it SHALL be retried, for up to 3 attempts in total. After the last failed attempt the record SHALL be kept as failed and not retried again.
+If processing a record fails, it SHALL be retried up to 3 times, for up to 4 attempts in total. After the last failed attempt the record SHALL be kept as failed and not retried again.
 
 #### Scenario: Succeeds on retry
-- **WHEN** processing fails twice and succeeds on the third attempt
+- **WHEN** processing fails three times and succeeds on the fourth attempt
 - **THEN** the record is processed exactly once successfully
 
 #### Scenario: Exhausted retries
-- **WHEN** processing fails on all 3 attempts
-- **THEN** the record is marked failed and no further attempt is made
+- **WHEN** processing fails on all 4 attempts
+- **THEN** the record is marked failed, its last span has `worker.retry_count=3`, and no further attempt is made
 
 ### Requirement: Clean shutdown
 On `SIGTERM` or `SIGINT` the worker SHALL stop taking new records, finish those in progress, then exit.
@@ -47,3 +47,18 @@ On `SIGTERM` or `SIGINT` the worker SHALL stop taking new records, finish those 
 #### Scenario: Stop during processing
 - **WHEN** the worker receives `SIGTERM` while records are in progress
 - **THEN** it exits with code 0 after the in-progress records complete
+
+### Requirement: Triggerable processing failures
+The worker SHALL fail an attempt on purpose when the record has `meta.simulateFailure: true`, and SHALL fail each attempt with probability `WORKER_FAILURE_RATE` (a number from 0 to 1, default 0). Simulated failures SHALL follow the normal retry path and SHALL NOT write the record.
+
+#### Scenario: Forced failure
+- **WHEN** a record with `meta.simulateFailure: true` is processed
+- **THEN** all 4 attempts fail, each with an error span, and the record ends in the failed set
+
+#### Scenario: Failure rate
+- **WHEN** `WORKER_FAILURE_RATE=1`
+- **THEN** every attempt fails
+
+#### Scenario: Invalid rate
+- **WHEN** `WORKER_FAILURE_RATE` is not a number between 0 and 1
+- **THEN** the worker refuses to start
