@@ -14,6 +14,12 @@ describe('scenario data', () => {
         }
     });
 
+    it('ends with the rate-limit burst, which repeats more than the configured limit', () => {
+        const burst = scenarios[scenarios.length - 1];
+        expect(burst.name).toBe('rate limit burst');
+        expect(burst.request.repeat).toBeGreaterThan(config.rateLimit.limit);
+    });
+
     it('sends an oversize body larger than the configured body limit', () => {
         const oversize = scenarios.find((s) => s.name === 'oversize body');
         expect(oversize).toBeDefined();

@@ -7,12 +7,16 @@ export interface ScenarioRequest {
     headers?: Record<string, string>;
     /** Raw request body, already serialised (lets a scenario send invalid JSON). */
     body?: string;
+    /** Number of sequential sends (default 1). Only the final response status is compared. */
+    repeat?: number;
 }
 
 export interface Scenario {
     name: string;
     request: ScenarioRequest;
     expectStatus: number;
+    /** Send `Authorization` with the harness API key (default true). Set false for no-auth scenarios. */
+    auth?: boolean;
 }
 
 /** Must exceed the service's default body limit (config.bodyLimit, 1 MB). */
@@ -48,4 +52,22 @@ export const scenarios: Scenario[] = [
     jsonPost('one bad record in batch', [record(), record({ level: 'verbose' }), record()], 400),
     jsonPost('oversize body', [record({ message: 'x'.repeat(OVERSIZE_BODY_BYTES) })], 413),
     { name: 'unknown route', request: { method: 'GET', path: '/no-such-route' }, expectStatus: 404 },
+    { ...jsonPost('missing API key', [record()], 401), auth: false },
+    {
+        name: 'invalid API key',
+        request: {
+            method: 'POST',
+            path: INGEST_PATH,
+            headers: { ...JSON_HEADERS, Authorization: 'Bearer not-a-real-key' },
+            body: JSON.stringify([record()]),
+        },
+        expectStatus: 401,
+    },
+    jsonPost('valid API key', [record()], 202),
+    // Must stay last: the runner waits out the rate-limit window before it. Must exceed config.rateLimit.limit (10).
+    {
+        name: 'rate limit burst',
+        request: { ...jsonPost('rate limit burst', [record()], 429).request, repeat: 15 },
+        expectStatus: 429,
+    },
 ];

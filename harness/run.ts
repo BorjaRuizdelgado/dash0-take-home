@@ -61,21 +61,73 @@ export function selectScenarios(all: Scenario[], name?: string): Scenario[] {
     return match;
 }
 
-export async function runScenario(baseUrl: string, scenario: Scenario): Promise<ScenarioResult> {
-    const { method, path, headers, body } = scenario.request;
+export const DEFAULT_API_KEY = 'dev-key-change-me';
+export const DEFAULT_PACE_MS = 150;
+export const DEFAULT_WINDOW_MS = 1000;
+/** Extra wait after the rate-limit window so a burst starts with an empty budget. */
+const BURST_MARGIN_MS = 100;
+
+function hasAuthorization(headers: Record<string, string> | undefined): boolean {
+    return Object.keys(headers ?? {}).some((name) => name.toLowerCase() === 'authorization');
+}
+
+/** Pure: request headers for a scenario. Adds the API key unless auth is off or the scenario sets its own. */
+export function buildHeaders(scenario: Scenario, apiKey: string): Record<string, string> {
+    const ownHeaders = scenario.request.headers ?? {};
+    if (scenario.auth === false || hasAuthorization(ownHeaders)) {
+        return { ...ownHeaders };
+    }
+    return { ...ownHeaders, Authorization: `Bearer ${apiKey}` };
+}
+
+export async function runScenario(
+    baseUrl: string,
+    scenario: Scenario,
+    apiKey: string = process.env.API_KEY || DEFAULT_API_KEY,
+): Promise<ScenarioResult> {
+    const { method, path, body, repeat = 1 } = scenario.request;
+    const headers = buildHeaders(scenario, apiKey);
     const url = baseUrl.replace(/\/$/, '') + path;
     try {
-        const response = await fetch(url, { method, headers, body });
-        await response.arrayBuffer();
-        return compareStatus(scenario, response.status);
+        let status: number | null = null;
+        for (let i = 0; i < repeat; i++) {
+            const response = await fetch(url, { method, headers, body });
+            await response.arrayBuffer();
+            status = response.status;
+        }
+        return compareStatus(scenario, status);
     } catch (err) {
         return compareStatus(scenario, null, err instanceof Error ? err.message : String(err));
     }
 }
 
-export async function runScenarios(baseUrl: string, scenarios: Scenario[]): Promise<ScenarioResult[]> {
+export interface PaceOptions {
+    /** Pause between consecutive scenarios. */
+    paceMs?: number;
+    /** Length of the service's rate-limit window; a burst waits this long first. */
+    windowMs?: number;
+    /** Injectable for tests. */
+    sleep?: (ms: number) => Promise<void>;
+}
+
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function runScenarios(
+    baseUrl: string,
+    scenarios: Scenario[],
+    options: PaceOptions = {},
+): Promise<ScenarioResult[]> {
+    const paceMs = options.paceMs ?? DEFAULT_PACE_MS;
+    const windowMs = options.windowMs ?? DEFAULT_WINDOW_MS;
+    const sleep = options.sleep ?? delay;
     const results: ScenarioResult[] = [];
-    for (const scenario of scenarios) {
+    for (const [index, scenario] of scenarios.entries()) {
+        if (index > 0) {
+            await sleep(paceMs);
+        }
+        if ((scenario.request.repeat ?? 1) > 1) {
+            await sleep(windowMs + BURST_MARGIN_MS);
+        }
         results.push(await runScenario(baseUrl, scenario));
     }
     return results;

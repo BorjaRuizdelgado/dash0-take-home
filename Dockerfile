@@ -18,6 +18,7 @@ RUN corepack enable && corepack prepare pnpm@9 --activate
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --prod && pnpm store prune
 COPY --from=build /app/dist ./dist
+COPY config ./config
 USER node
 EXPOSE 3003
 CMD ["node", "dist/index.js"]
