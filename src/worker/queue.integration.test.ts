@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Queue, Worker, type Job } from 'bullmq';
 import IORedis from 'ioredis';
 import type { LogRecord } from '../shared/logRecord';
 import { JOB_OPTIONS } from '../shared/queue';
+import { counterTotal, installTestMetrics, type TestMetrics } from '../shared/testMetrics';
+import { createProcessor } from './processor';
 
 const TEST_TIMEOUT_MS = 15_000;
 
@@ -136,4 +138,40 @@ describe.skipIf(!process.env.REDIS_URL)('log queue against real Redis', () => {
             expect(maxInFlight).toBeGreaterThan(1);
         }, TEST_TIMEOUT_MS);
     });
+
+});
+
+describe.skipIf(!process.env.REDIS_URL)('failed-records counter against real Redis', () => {
+    let testMetrics: TestMetrics;
+
+    beforeAll(() => {
+        testMetrics = installTestMetrics();
+    });
+
+    afterAll(async () => {
+        await testMetrics.shutdown();
+    });
+
+    it('a simulateFailure record moves records.failed by 1 and jobs.failed by 4', async () => {
+        const queueName = `logs-records-failed-${randomUUID()}`;
+        const connections = [0, 1].map(() => new IORedis(process.env.REDIS_URL ?? '', { maxRetriesPerRequest: null }));
+        const queue = new Queue<LogRecord>(queueName, { connection: connections[0] });
+        const worker = new Worker<LogRecord>(queueName, createProcessor({ sleep: async () => {}, write: () => {} }), {
+            connection: connections[1],
+        });
+        try {
+            const failedFinal = waitForWorkerEvent(worker, 'failed', (job) => job?.attemptsMade === 4);
+            await enqueue(queue, [{ ...record, meta: { simulateFailure: true } }]);
+            await failedFinal;
+
+            const collected = await testMetrics.collect();
+            expect(counterTotal(collected, 'records.failed')).toBe(1);
+            expect(counterTotal(collected, 'jobs.failed')).toBe(4);
+        } finally {
+            await worker.close();
+            await queue.obliterate({ force: true });
+            await queue.close();
+            connections.forEach((connection) => connection.disconnect());
+        }
+    }, TEST_TIMEOUT_MS);
 });

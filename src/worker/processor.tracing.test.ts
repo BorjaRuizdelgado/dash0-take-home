@@ -16,7 +16,7 @@ function fakes(overrides: ProcessorDeps = {}): ProcessorDeps {
 }
 
 async function runProcessor(data: LogRecord, attemptsMade: number, deps: ProcessorDeps): Promise<void> {
-    await createProcessor(deps)({ data, attemptsMade });
+    await createProcessor(deps)({ data, attemptsMade, opts: {} });
 }
 
 function onlySpan(): ReadableSpan {
@@ -69,10 +69,10 @@ describe('createProcessor log.process span', () => {
             release = resolve;
         });
         const process = createProcessor(fakes({ concurrency: 5, sleep: () => gate }));
-        const runs = [process({ data: record, attemptsMade: 0 }), process({ data: record, attemptsMade: 0 })];
+        const runs = [process({ data: record, attemptsMade: 0, opts: {} }), process({ data: record, attemptsMade: 0, opts: {} })];
         release();
         await Promise.all(runs);
-        await process({ data: record, attemptsMade: 0 });
+        await process({ data: record, attemptsMade: 0, opts: {} });
 
         const spans = exporter.getFinishedSpans().filter((span) => span.name === SPAN_NAME);
         expect(spans.map((span) => span.attributes['worker.in_flight'])).toEqual([1, 2, 1]);

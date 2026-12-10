@@ -7,7 +7,7 @@ const record: LogRecord = { timestamp: '2024-11-01T12:00:00Z', level: 'info', me
 function run(data: LogRecord, overrides: ProcessorDeps = {}) {
     const write = vi.fn<[line: string], void>();
     const random = vi.fn(() => 0.5);
-    const processing = createProcessor({ sleep: async () => {}, write, random, ...overrides })({ data, attemptsMade: 0 });
+    const processing = createProcessor({ sleep: async () => {}, write, random, ...overrides })({ data, attemptsMade: 0, opts: {} });
     return { processing, write, random };
 }
 
