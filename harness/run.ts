@@ -1,3 +1,4 @@
+import { describeError } from './errors';
 import { scenarios as allScenarios, type Scenario } from './scenarios';
 
 export const DEFAULT_BASE_URL = 'http://localhost:8080';
@@ -105,7 +106,7 @@ export async function runScenario(
         await response.arrayBuffer();
         return compareStatus(scenario, response.status);
     } catch (err) {
-        return compareStatus(scenario, null, err instanceof Error ? err.message : String(err));
+        return compareStatus(scenario, null, describeError(err));
     }
 }
 
