@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildHeaders, compareStatus, formatResult, formatSummary, runScenario, runScenarios, selectScenarios, summarize, type ScenarioResult } from './run';
+import { compareStatus, formatResult, formatSummary, runScenario, runScenarios, selectScenarios, summarize, type ScenarioResult } from './run';
 import type { Scenario } from './scenarios';
 
 const scenario: Scenario = { name: 'bad level', request: { method: 'POST', path: '/logs/json' }, expectStatus: 400 };
@@ -62,26 +62,6 @@ describe('selectScenarios', () => {
 
     it('throws for an unknown name and lists the known ones', () => {
         expect(() => selectScenarios([scenario, other], 'nope')).toThrow(/Unknown scenario "nope".*bad level, unknown route/);
-    });
-});
-
-describe('buildHeaders', () => {
-    it('adds the API key as a bearer token by default', () => {
-        expect(buildHeaders(scenario, 'k1')).toEqual({ Authorization: 'Bearer k1' });
-    });
-
-    it('keeps scenario headers and adds the key alongside them', () => {
-        const own: Scenario = { ...scenario, request: { ...scenario.request, headers: { 'x-a': '1' } } };
-        expect(buildHeaders(own, 'k1')).toEqual({ 'x-a': '1', Authorization: 'Bearer k1' });
-    });
-
-    it('omits Authorization when auth is false', () => {
-        expect(buildHeaders({ ...scenario, auth: false }, 'k1')).toEqual({});
-    });
-
-    it('keeps a scenario-supplied Authorization header, whatever its case', () => {
-        const own: Scenario = { ...scenario, request: { ...scenario.request, headers: { authorization: 'Bearer other' } } };
-        expect(buildHeaders(own, 'k1')).toEqual({ authorization: 'Bearer other' });
     });
 });
 

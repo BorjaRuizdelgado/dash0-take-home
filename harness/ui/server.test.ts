@@ -7,6 +7,7 @@ import { config } from '../../src/api/config';
 import type { LogSink } from '../../src/api/logs/sink';
 import { DEFAULT_API_KEY, DEFAULT_BASE_URL, type ScenarioResult, type Summary } from '../run';
 import { scenarios } from '../scenarios';
+import { describeRequest, type RequestPreview } from './requestPreview';
 import { createHarnessUiServer } from './server';
 
 interface RunBody {
@@ -57,20 +58,16 @@ describe('harness UI server', () => {
         await close(apiServer);
     });
 
-    it('lists every scenario and the defaults', async () => {
+    it('lists every scenario as a request preview and the defaults', async () => {
         const res = await fetch(`${uiUrl}/api/scenarios`);
         expect(res.status).toBe(200);
-        const body = (await res.json()) as { scenarios: unknown[]; defaults: unknown };
-        expect(body.scenarios).toEqual(
-            scenarios.map((s) => ({
-                name: s.name,
-                method: s.request.method,
-                path: s.request.path,
-                expectStatus: s.expectStatus,
-                repeat: s.request.repeat ?? 1,
-            })),
-        );
+        const body = (await res.json()) as { scenarios: RequestPreview[]; defaults: unknown };
+        expect(body.scenarios).toEqual(scenarios.map(describeRequest));
         expect(body.defaults).toEqual({ baseUrl: DEFAULT_BASE_URL, apiKey: DEFAULT_API_KEY });
+        const byName = (name: string) => body.scenarios.find((s) => s.name === name);
+        expect(byName('invalid API key')).toMatchObject({ sendsApiKey: false, headers: { Authorization: 'Bearer not-a-real-key' } });
+        expect(byName('single record')?.sendsApiKey).toBe(true);
+        expect(Object.keys(byName('single record')?.headers ?? {}).map((k) => k.toLowerCase())).not.toContain('authorization');
     });
 
     it('runs one named scenario against the base URL', async () => {

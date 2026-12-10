@@ -1,4 +1,5 @@
 import { describeError } from './errors';
+import { buildHeaders } from './headers';
 import { scenarios as allScenarios, type Scenario } from './scenarios';
 
 export const DEFAULT_BASE_URL = 'http://localhost:8080';
@@ -67,19 +68,6 @@ export const DEFAULT_PACE_MS = 150;
 export const DEFAULT_WINDOW_MS = 1000;
 /** Extra wait after the rate-limit window so a burst starts with an empty budget. */
 const BURST_MARGIN_MS = 100;
-
-function hasAuthorization(headers: Record<string, string> | undefined): boolean {
-    return Object.keys(headers ?? {}).some((name) => name.toLowerCase() === 'authorization');
-}
-
-/** Pure: request headers for a scenario. Adds the API key unless auth is off or the scenario sets its own. */
-export function buildHeaders(scenario: Scenario, apiKey: string): Record<string, string> {
-    const ownHeaders = scenario.request.headers ?? {};
-    if (scenario.auth === false || hasAuthorization(ownHeaders)) {
-        return { ...ownHeaders };
-    }
-    return { ...ownHeaders, Authorization: `Bearer ${apiKey}` };
-}
 
 export async function runScenario(
     baseUrl: string,

@@ -3,6 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { DEFAULT_API_KEY, DEFAULT_BASE_URL, runScenarios, selectScenarios, summarize } from '../run';
 import { scenarios, type Scenario } from '../scenarios';
+import { describeRequest } from './requestPreview';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const INDEX_PATH = path.join(__dirname, 'index.html');
@@ -105,14 +106,9 @@ function validateRunRequest(body: unknown): RunRequest {
     return { baseUrl, apiKey, name };
 }
 
-function describeScenario(scenario: Scenario) {
-    const { method, path: scenarioPath, repeat = 1 } = scenario.request;
-    return { name: scenario.name, method, path: scenarioPath, expectStatus: scenario.expectStatus, repeat };
-}
-
 function sendScenarios(res: http.ServerResponse, env: NodeJS.ProcessEnv): void {
     sendJson(res, 200, {
-        scenarios: scenarios.map(describeScenario),
+        scenarios: scenarios.map(describeRequest),
         defaults: { baseUrl: env.BASE_URL || DEFAULT_BASE_URL, apiKey: env.API_KEY || DEFAULT_API_KEY },
     });
 }
