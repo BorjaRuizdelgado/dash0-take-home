@@ -4,19 +4,10 @@ import type { LogRecord } from '../shared/logRecord';
 import { counterTotal, dataPointsOf, installTestMetrics, type TestMetrics } from '../shared/testMetrics';
 import { createProcessor, type ProcessorDeps } from './processor';
 
-const record: LogRecord = {
-    timestamp: '2024-11-01T12:00:00Z',
-    level: 'error',
-    message: 'disk full',
-};
+const record: LogRecord = { timestamp: '2024-11-01T12:00:00Z', level: 'error', message: 'disk full' };
 
 function fakes(overrides: ProcessorDeps = {}): ProcessorDeps {
-    return {
-        sleep: async () => {},
-        write: () => {},
-        random: () => 0,
-        ...overrides,
-    };
+    return { sleep: async () => {}, write: () => {}, random: () => 0, ...overrides };
 }
 
 describe('processor metrics', () => {
@@ -52,11 +43,7 @@ describe('processor metrics', () => {
         const gate = new Promise<void>((resolve) => {
             release = resolve;
         });
-        const running = createProcessor(fakes({ sleep: () => gate }))({
-            data: record,
-            attemptsMade: 0,
-            opts: {},
-        });
+        const running = createProcessor(fakes({ sleep: () => gate }))({ data: record, attemptsMade: 0, opts: {} });
 
         expect(counterTotal(await testMetrics.collect(), 'jobs.in_flight')).toBe(1);
         release();
@@ -66,11 +53,7 @@ describe('processor metrics', () => {
 
     it('records the duration including the processing delay', async () => {
         const sleep = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
-        await createProcessor(fakes({ sleep }))({
-            data: record,
-            attemptsMade: 0,
-            opts: {},
-        });
+        await createProcessor(fakes({ sleep }))({ data: record, attemptsMade: 0, opts: {} });
 
         const [point] = dataPointsOf<Histogram>(await testMetrics.collect(), 'job.duration');
         expect(point.value.sum).toBeGreaterThanOrEqual(0.015);

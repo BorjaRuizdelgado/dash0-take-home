@@ -138,7 +138,6 @@ describe.skipIf(!process.env.REDIS_URL)('log queue against real Redis', () => {
             expect(maxInFlight).toBeGreaterThan(1);
         }, TEST_TIMEOUT_MS);
     });
-
 });
 
 describe.skipIf(!process.env.REDIS_URL)('failed-records counter against real Redis', () => {
