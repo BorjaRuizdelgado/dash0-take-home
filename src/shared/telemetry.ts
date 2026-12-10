@@ -19,6 +19,21 @@ function logError(message: string): void {
     process.stderr.write(JSON.stringify({ level: 'error', message }) + '\n');
 }
 
+/**
+ * The instrumentations for one service. ioredis spans are optional: the API leaves them out because a batch of N
+ * records would otherwise add about N pipelined EVALSHA spans to the request's trace; only the worker records them.
+ */
+export function buildInstrumentations({ redisSpans }: { redisSpans: boolean }) {
+    const instrumentations: (HttpInstrumentation | ExpressInstrumentation | IORedisInstrumentation)[] = [
+        new HttpInstrumentation(),
+        new ExpressInstrumentation(),
+    ];
+    if (redisSpans) {
+        instrumentations.push(new IORedisInstrumentation());
+    }
+    return instrumentations;
+}
+
 function isEnabled(env: NodeJS.ProcessEnv): boolean {
     if (env.OTEL_SDK_DISABLED === 'true') {
         return false;
@@ -29,8 +44,12 @@ function isEnabled(env: NodeJS.ProcessEnv): boolean {
 /**
  * Starts the OpenTelemetry SDK when an OTLP endpoint is configured. Returns undefined (and registers nothing)
  * otherwise. Startup failures are logged and swallowed so telemetry can never stop the app from running.
+ * `redisSpans` decides whether ioredis commands get their own spans (see buildInstrumentations).
  */
-export function startTelemetry(env: NodeJS.ProcessEnv = process.env): NodeSDK | undefined {
+export function startTelemetry(
+    env: NodeJS.ProcessEnv = process.env,
+    { redisSpans }: { redisSpans: boolean },
+): NodeSDK | undefined {
     if (!isEnabled(env)) {
         return undefined;
     }
@@ -39,7 +58,7 @@ export function startTelemetry(env: NodeJS.ProcessEnv = process.env): NodeSDK | 
         const sdk = new NodeSDK({
             traceExporter: new MessagingSemconvExporter(new OTLPTraceExporter()),
             metricReaders: [new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter() })],
-            instrumentations: [new HttpInstrumentation(), new ExpressInstrumentation(), new IORedisInstrumentation()],
+            instrumentations: buildInstrumentations({ redisSpans }),
         });
         sdk.start();
         return sdk;

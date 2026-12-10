@@ -27,7 +27,7 @@ describe('processor metrics', () => {
     });
 
     it('records one job.duration data point and no failure on success', async () => {
-        await createProcessor(fakes())({ data: record, attemptsMade: 0 });
+        await createProcessor(fakes())({ data: record, attemptsMade: 0, opts: {} });
 
         const collected = await testMetrics.collect();
         const points = dataPointsOf<Histogram>(collected, 'job.duration');
@@ -43,7 +43,7 @@ describe('processor metrics', () => {
         const gate = new Promise<void>((resolve) => {
             release = resolve;
         });
-        const running = createProcessor(fakes({ sleep: () => gate }))({ data: record, attemptsMade: 0 });
+        const running = createProcessor(fakes({ sleep: () => gate }))({ data: record, attemptsMade: 0, opts: {} });
 
         expect(counterTotal(await testMetrics.collect(), 'jobs.in_flight')).toBe(1);
         release();
@@ -53,10 +53,26 @@ describe('processor metrics', () => {
 
     it('records the duration including the processing delay', async () => {
         const sleep = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
-        await createProcessor(fakes({ sleep }))({ data: record, attemptsMade: 0 });
+        await createProcessor(fakes({ sleep }))({ data: record, attemptsMade: 0, opts: {} });
 
         const [point] = dataPointsOf<Histogram>(await testMetrics.collect(), 'job.duration');
         expect(point.value.sum).toBeGreaterThanOrEqual(0.015);
+    });
+
+    it.each([
+        { case: 'the final attempt', attemptsMade: 3, opts: { attempts: 4 }, expected: 1 },
+        { case: 'an earlier attempt', attemptsMade: 2, opts: { attempts: 4 }, expected: 0 },
+        { case: 'a job without attempts (single try)', attemptsMade: 0, opts: {}, expected: 1 },
+    ])('records.failed is $expected for $case', async ({ attemptsMade, opts, expected }) => {
+        const write = () => {
+            throw new Error('stdout closed');
+        };
+        const processing = createProcessor(fakes({ write }))({ data: record, attemptsMade, opts });
+
+        await expect(processing).rejects.toThrow('stdout closed');
+        const collected = await testMetrics.collect();
+        expect(counterTotal(collected, 'records.failed')).toBe(expected);
+        expect(counterTotal(collected, 'jobs.failed')).toBe(1);
     });
 
     it('increments jobs.failed by 1 and still records the duration when write throws', async () => {
@@ -66,7 +82,7 @@ describe('processor metrics', () => {
                     throw new Error('stdout closed');
                 },
             }),
-        )({ data: record, attemptsMade: 0 });
+        )({ data: record, attemptsMade: 0, opts: {} });
 
         await expect(processing).rejects.toThrow('stdout closed');
         const collected = await testMetrics.collect();

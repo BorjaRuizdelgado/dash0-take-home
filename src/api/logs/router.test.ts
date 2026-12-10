@@ -1,4 +1,3 @@
-import type { Queue } from 'bullmq';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
@@ -6,7 +5,7 @@ import type { LogRecord } from '../../shared/logRecord';
 import type { LogSink } from './sink';
 import { createMemoryKeyStore } from '../auth/keyStore';
 import { QueueUnavailableError } from '../queue/errors';
-import { createQueueSink } from '../queue/queueSink';
+import { createQueueSink, type QueueSinkQueue } from '../queue/queueSink';
 
 const AUTH = 'Bearer dev-key-change-me';
 const keyStore = createMemoryKeyStore([{ id: 'demo', key: 'dev-key-change-me' }]);
@@ -159,7 +158,7 @@ describe('sink failures on POST /logs/json', () => {
 
     it('returns 503 with no accepted count when the queue sink fails (no partial acceptance)', async () => {
         const addBulk = vi.fn().mockRejectedValue(new Error('redis down'));
-        const { app } = setup(1000, createQueueSink({ addBulk } as unknown as Pick<Queue<LogRecord>, 'addBulk'>));
+        const { app } = setup(1000, createQueueSink({ addBulk } as unknown as QueueSinkQueue, { maxDepth: 0 }));
 
         const res = await request(app).post('/logs/json').set('Authorization', AUTH).send([record(), record()]);
 

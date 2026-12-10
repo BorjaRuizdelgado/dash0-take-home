@@ -1,5 +1,5 @@
 # Single entry point for the log ingestion service. Run `make` or `make help` to list targets.
-# Override the package manager if needed, e.g. `make check PNPM="corepack pnpm@9"`.
+# The pnpm version is pinned by packageManager in package.json; run `corepack enable` so `pnpm` uses it.
 
 PNPM ?= pnpm
 N ?= 3
@@ -9,7 +9,7 @@ REDIS_URL ?= redis://localhost:6379
 # Pinned OpenTelemetry Collector image; keep in sync with docker-compose.yml.
 OTELCOL_IMAGE ?= otel/opentelemetry-collector-contrib:0.116.1
 
-.PHONY: help install dev start lint typecheck test check up down scale logs harness harness-ui redis worker otel-validate
+.PHONY: help install dev start lint typecheck test test-integration check up down scale logs harness harness-ui redis worker otel-validate
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
@@ -32,6 +32,15 @@ typecheck: ## Run TypeScript type checking
 
 test: ## Run the test suite once
 	$(PNPM) test
+
+test-integration: ## Run the suite against a throwaway Redis on localhost:6390 (container log-service-redis-test, removed on exit)
+	@docker rm -f log-service-redis-test >/dev/null 2>&1; \
+	trap 'docker rm -f log-service-redis-test >/dev/null 2>&1' EXIT; \
+	docker run -d --name log-service-redis-test -p 6390:6379 redis:7-alpine >/dev/null || exit 1; \
+	i=0; until docker exec log-service-redis-test redis-cli ping >/dev/null 2>&1; do \
+		i=$$((i+1)); if [ $$i -ge 30 ]; then echo 'Redis on localhost:6390 did not answer PING' >&2; exit 1; fi; sleep 1; \
+	done; \
+	REDIS_URL=redis://localhost:6390 $(PNPM) test
 
 check: lint typecheck test ## Run lint, typecheck and tests
 

@@ -17,6 +17,7 @@ interface Instruments {
     recordsAccepted: Counter;
     jobDuration: Histogram;
     jobsFailed: Counter;
+    recordsFailed: Counter;
     jobsProcessed: Counter;
     jobsInFlight: UpDownCounter;
     queueDepth: ObservableGauge;
@@ -39,6 +40,10 @@ function getInstruments(): Instruments {
             jobsFailed: meter.createCounter('jobs.failed', {
                 unit: '{job}',
                 description: 'Job attempts that failed',
+            }),
+            recordsFailed: meter.createCounter('records.failed', {
+                unit: '{record}',
+                description: 'Log records that failed their last allowed attempt',
             }),
             jobsProcessed: meter.createCounter('jobs.processed', {
                 unit: '{job}',
@@ -67,6 +72,10 @@ export const jobDuration = {
 
 export const jobsFailed = {
     add: (count: number, attributes?: Attributes): void => getInstruments().jobsFailed.add(count, attributes),
+};
+
+export const recordsFailed = {
+    add: (count: number, attributes?: Attributes): void => getInstruments().recordsFailed.add(count, attributes),
 };
 
 export const jobsProcessed = {

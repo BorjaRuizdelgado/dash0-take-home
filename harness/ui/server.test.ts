@@ -3,12 +3,14 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/api/app';
 import { createMemoryKeyStore } from '../../src/api/auth/keyStore';
-import { config } from '../../src/api/config';
+import { loadApiConfig } from '../../src/api/config';
 import type { LogSink } from '../../src/api/logs/sink';
 import { DEFAULT_API_KEY, DEFAULT_BASE_URL, type ScenarioResult, type Summary } from '../run';
 import { scenarios } from '../scenarios';
 import { describeRequest, type RequestPreview } from './requestPreview';
 import { createHarnessUiServer } from './server';
+
+const config = loadApiConfig();
 
 interface RunBody {
     results: ScenarioResult[];

@@ -9,6 +9,7 @@ All day-to-day work goes through the Makefile. Run `make help` to list the targe
 ```sh
 make install      # install dependencies (frozen lockfile)
 make check        # lint + typecheck + tests
+make test-integration # tests against a throwaway Redis in Docker on localhost:6390 (no skipped files)
 make dev          # run on the host in watch mode (http://localhost:3003)
 make up           # build and start api, worker, redis, otel-collector + nginx (telemetry in docs/observability.md)
 make scale N=3    # run three api replicas behind nginx and three workers (W=<n> sets workers)
@@ -110,18 +111,24 @@ Local only: the server binds to 127.0.0.1, has no auth, and sends requests to wh
 ## Queue and worker
 
 - The API validates each batch, enqueues one BullMQ job per record on Redis, and answers `202` only after the enqueue succeeds. If Redis fails while the API is running, it answers `503`.
+- A Redis that is connected but does not answer also gives `503`, within about 2–4 s. Each Redis command in the API times out after 2 s. The rate-limit check then fails open, and the depth check (or the enqueue) answers `503` with `{"error":"Queue unavailable"}`. Without the timeout, the request would hang until nginx returns `504`.
 - A separate worker service pulls jobs, waits a random 1–5 s, and prints each record as a JSON line to STDOUT.
+- If the enqueue fails part-way, some records may already be queued behind the `503`, and a retried batch is processed twice (see [known issues](docs/known-issues.md)).
 - Both scale horizontally: `make scale N=3 W=2` runs three API replicas and two workers (`W` defaults to `N`).
 
 | Variable | Service | Default | Purpose |
 | --- | --- | --- | --- |
 | `REDIS_URL` | API | unset | Set it to enable queue mode and the rate limit shared across replicas. The API refuses to start if Redis is unreachable at startup. Unset, the API prints records to STDOUT and counts rate limits in memory. |
+| `MAX_QUEUE_DEPTH` | API | `10000` | Queue mode only. When the waiting depth is at or above this value, the API answers `503` with a `Retry-After` header instead of enqueueing. `0` disables the limit. |
 | `REDIS_URL` | worker | none | Required. The worker refuses to start without it. |
 | `WORKER_CONCURRENCY` | worker | `5` | Jobs processed in parallel per worker process. |
 | `WORKER_FAILURE_RATE` | worker | `0` | Share of attempts (0–1) that fail on purpose, to exercise retries. |
 
+Integers are validated at startup: `PORT` (1–65535, default `3003`), `BODY_LIMIT_BYTES` (at least 1, default `1048576`), `MAX_BATCH_SIZE` (at least 1, default `1000`), `MAX_QUEUE_DEPTH` (at least 0) and `WORKER_CONCURRENCY` (at least 1, default `5`). An unset or empty variable uses its default. Any other value, such as `abc`, `10kb`, `-1` or `1.5`, stops the process with exit code 1 and a JSON error line that names the variable and the rejected value (for example `MAX_BATCH_SIZE must be an integer of at least 1, got "abc"`).
+
 Behaviour:
 
+- Backpressure (queue mode): when the waiting depth is at or above `MAX_QUEUE_DEPTH`, the API answers `503` with `{"error":"Queue full"}` and `Retry-After: 5`, and enqueues nothing. Validation runs first, so an invalid batch still gets `400`. The depth is the waiting count only, and the check is not atomic across replicas, so the limit can be overshot slightly (see [known issues](docs/known-issues.md)).
 - Up to 3 retries per record (4 attempts in total), with a fixed 1 s backoff between attempts.
 - Failed jobs are kept (last 1000) in BullMQ's failed set.
 - To see failures and retries, send a record with `"meta": {"simulateFailure": true}` (it fails every attempt) or set `WORKER_FAILURE_RATE` (see [docs/observability.md](docs/observability.md#triggering-failures)).
@@ -145,4 +152,4 @@ REDIS_URL=redis://localhost:6379 make dev  # API enqueues instead of printing
 make worker                              # worker on the host
 ```
 
-The queue integration tests (`src/worker/queue.integration.test.ts`) run only when `REDIS_URL` is set and are skipped otherwise.
+The Redis integration tests (`*.integration.test.ts`) run only when `REDIS_URL` is set and are skipped otherwise, so `make test` and `make check` skip them. `make test-integration` starts its own Redis container (`log-service-redis-test` on localhost:6390, separate from `make redis`), runs the whole suite against it, and removes the container when it exits.

@@ -1,11 +1,12 @@
 // Must stay the FIRST import: it starts OpenTelemetry before express/http/ioredis are loaded. Do not reorder.
-import { telemetry } from '../shared/instrument';
+import { telemetry } from './instrument';
 import { once } from 'node:events';
+import type { Server } from 'node:http';
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 import { createApp } from './app';
 import { createMemoryKeyStore } from './auth/keyStore';
-import { config } from './config';
+import { loadApiConfig } from './config';
 import type { LogRecord } from '../shared/logRecord';
 import { stdoutSink, type LogSink } from './logs/sink';
 import { createQueueTelemetry, LOG_QUEUE_NAME } from '../shared/queue';
@@ -14,8 +15,11 @@ import { shutdownTelemetry } from '../shared/telemetry';
 import { log } from '../shared/log';
 import { createQueueSink } from './queue/queueSink';
 import { createRedisStore } from './rate-limit/redisStore';
+import { closeServer, SHUTDOWN_TIMEOUT_MS } from './shutdown';
 
 const REDIS_READY_TIMEOUT_MS = 10_000;
+// A Redis command that gets no reply within this time rejects, so the request answers 503 instead of hanging.
+const REDIS_COMMAND_TIMEOUT_MS = 2_000;
 
 interface QueueResources {
     sink: LogSink;
@@ -23,14 +27,18 @@ interface QueueResources {
     redis: IORedis;
 }
 
-function createQueueResources(redisUrl: string): QueueResources {
+function createQueueResources(redisUrl: string, maxQueueDepth: number): QueueResources {
     // enableOfflineQueue: false makes commands fail fast while Redis is down, so enqueue returns 503 instead of hanging.
-    const redis = new IORedis(redisUrl, { maxRetriesPerRequest: null, enableOfflineQueue: false });
+    const redis = new IORedis(redisUrl, {
+        maxRetriesPerRequest: null,
+        enableOfflineQueue: false,
+        commandTimeout: REDIS_COMMAND_TIMEOUT_MS,
+    });
     const queue = new Queue<LogRecord>(LOG_QUEUE_NAME, { connection: redis, telemetry: createQueueTelemetry() });
     queue.on('error', (err) => {
         log('error', `Queue error: ${err.message}`, {}, process.stderr);
     });
-    return { sink: createQueueSink(queue), queue, redis };
+    return { sink: createQueueSink(queue, { maxDepth: maxQueueDepth }), queue, redis };
 }
 
 // Resolves once the client is ready. Rejects on its first 'error' (fail fast) or after the timeout.
@@ -59,7 +67,8 @@ async function waitForRedisOrExit(redis: IORedis): Promise<void> {
 }
 
 async function main(): Promise<void> {
-    const queueResources = config.redisUrl ? createQueueResources(config.redisUrl) : undefined;
+    const config = loadApiConfig();
+    const queueResources = config.redisUrl ? createQueueResources(config.redisUrl, config.maxQueueDepth) : undefined;
     if (queueResources) {
         // The rate-limit store is built on this client, and express-rate-limit loads its scripts at startup,
         // so the client must be ready before createApp runs.
@@ -70,33 +79,42 @@ async function main(): Promise<void> {
     const sink: LogSink = queueResources ? queueResources.sink : stdoutSink;
     const rateLimitStore = queueResources ? createRedisStore(queueResources.redis) : undefined;
     const app = createApp(sink, { ...config, keyStore: createMemoryKeyStore(config.apiKeys), rateLimitStore });
-
     const server = app.listen(config.port, () => {
         log('info', 'Server started', { port: config.port, sink: queueResources ? 'queue' : 'stdout' });
     });
 
-    async function shutdown(signal: string): Promise<void> {
-        log('info', `Received ${signal}, shutting down`);
-        server.close();
-        if (queueResources) {
-            try {
-                await queueResources.queue.close();
-            } catch (err) {
-                log(
-                    'error',
-                    `Failed to close queue: ${err instanceof Error ? err.message : String(err)}`,
-                    {},
-                    process.stderr,
-                );
-            }
-            queueResources.redis.disconnect();
-        }
-        await shutdownTelemetry(telemetry);
-        process.exit(0);
-    }
+    process.on('SIGTERM', () => void shutdown('SIGTERM', server, queueResources));
+    process.on('SIGINT', () => void shutdown('SIGINT', server, queueResources));
+}
 
-    process.on('SIGTERM', () => void shutdown('SIGTERM'));
-    process.on('SIGINT', () => void shutdown('SIGINT'));
+let shuttingDown = false;
+
+async function closeQueueResources(queueResources: QueueResources): Promise<void> {
+    try {
+        await queueResources.queue.close();
+    } catch (err) {
+        log('error', `Failed to close queue: ${err instanceof Error ? err.message : String(err)}`, {}, process.stderr);
+    }
+    queueResources.redis.disconnect();
+}
+
+async function shutdown(signal: string, server: Server, queueResources: QueueResources | undefined): Promise<void> {
+    if (shuttingDown) {
+        return;
+    }
+    shuttingDown = true;
+    log('info', `Received ${signal}, shutting down`);
+    try {
+        // Drain HTTP first so in-flight batches are enqueued before the queue and Redis are closed.
+        await closeServer(server, SHUTDOWN_TIMEOUT_MS);
+    } catch (err) {
+        log('error', `Failed to close HTTP server: ${err instanceof Error ? err.message : String(err)}`, {}, process.stderr);
+    }
+    if (queueResources) {
+        await closeQueueResources(queueResources);
+    }
+    await shutdownTelemetry(telemetry);
+    process.exit(0);
 }
 
 main().catch((err: unknown) => {

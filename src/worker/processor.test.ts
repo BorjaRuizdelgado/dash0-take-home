@@ -25,7 +25,7 @@ describe('createProcessor delay', () => {
         [0.999999, 4999.996],
     ])('with default bounds and random()=%s sleeps %s ms', async (r, expected) => {
         const { sleep, deps } = fakes({ random: () => r });
-        await createProcessor(deps)({ data: record, attemptsMade: 0 });
+        await createProcessor(deps)({ data: record, attemptsMade: 0, opts: {} });
 
         expect(sleep).toHaveBeenCalledTimes(1);
         expect(sleep.mock.calls[0][0]).toBeCloseTo(expected, 2);
@@ -33,7 +33,7 @@ describe('createProcessor delay', () => {
 
     it('respects custom minDelayMs and maxDelayMs', async () => {
         const { sleep, deps } = fakes({ minDelayMs: 200, maxDelayMs: 400, random: () => 0.25 });
-        await createProcessor(deps)({ data: record, attemptsMade: 0 });
+        await createProcessor(deps)({ data: record, attemptsMade: 0, opts: {} });
 
         expect(sleep).toHaveBeenCalledWith(250);
     });
@@ -44,7 +44,7 @@ describe('createProcessor write', () => {
         const gate = deferred();
         const sleep = vi.fn<[ms: number], Promise<void>>(() => gate.promise);
         const write = vi.fn<[line: string], void>();
-        const run = createProcessor({ sleep, write, random: () => 0 })({ data: record, attemptsMade: 0 });
+        const run = createProcessor({ sleep, write, random: () => 0 })({ data: record, attemptsMade: 0, opts: {} });
 
         await Promise.resolve();
         expect(write).not.toHaveBeenCalled();
@@ -67,14 +67,14 @@ describe('createProcessor errors', () => {
             },
         });
 
-        await expect(createProcessor(deps)({ data: record, attemptsMade: 0 })).rejects.toBe(error);
+        await expect(createProcessor(deps)({ data: record, attemptsMade: 0, opts: {} })).rejects.toBe(error);
     });
 
     it('rejects when sleep rejects and writes nothing', async () => {
         const error = new Error('timer aborted');
         const { write, deps } = fakes({ sleep: () => Promise.reject(error) });
 
-        await expect(createProcessor(deps)({ data: record, attemptsMade: 0 })).rejects.toBe(error);
+        await expect(createProcessor(deps)({ data: record, attemptsMade: 0, opts: {} })).rejects.toBe(error);
         expect(write).not.toHaveBeenCalled();
     });
 });

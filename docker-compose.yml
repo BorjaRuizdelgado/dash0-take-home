@@ -9,6 +9,7 @@ services:
     # Telemetry goes to the local otel-collector by default; set OTEL_SDK_DISABLED=true to turn it off (see docs/observability.md).
     environment:
       REDIS_URL: redis://redis:6379
+      MAX_QUEUE_DEPTH: ${MAX_QUEUE_DEPTH:-10000}
       OTEL_SERVICE_NAME: log-api
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc

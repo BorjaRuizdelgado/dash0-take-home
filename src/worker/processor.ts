@@ -1,7 +1,7 @@
 import { type Span, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Job } from 'bullmq';
 import type { LogRecord } from '../shared/logRecord';
-import { jobDuration, jobsFailed, jobsInFlight, jobsProcessed } from '../shared/metrics';
+import { jobDuration, jobsFailed, jobsInFlight, jobsProcessed, recordsFailed } from '../shared/metrics';
 
 export interface ProcessorDeps {
     minDelayMs?: number;
@@ -16,7 +16,7 @@ export interface ProcessorDeps {
     failureRate?: number;
 }
 
-type ProcessorJob = Pick<Job<LogRecord>, 'data' | 'attemptsMade'>;
+type ProcessorJob = Pick<Job<LogRecord>, 'data' | 'attemptsMade' | 'opts'>;
 
 export const UNKNOWN_SERVICE = 'unknown';
 
@@ -54,6 +54,11 @@ function failOnPurpose(job: ProcessorJob, failureRate: number, random: () => num
     if (failureRate > 0 && random() < failureRate) {
         throw new SimulatedFailureError(`Simulated failure (WORKER_FAILURE_RATE=${failureRate})`);
     }
+}
+
+// BullMQ retries while attemptsMade + 1 < opts.attempts. A job without attempts gets a single try.
+function isFinalAttempt(job: ProcessorJob): boolean {
+    return job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
 }
 
 function recordFailure(span: Span, err: unknown): void {
@@ -109,6 +114,9 @@ export function createProcessor(deps: ProcessorDeps = {}): (job: ProcessorJob) =
             } catch (err) {
                 recordFailure(span, err);
                 jobsFailed.add(1, attributes);
+                if (isFinalAttempt(job)) {
+                    recordsFailed.add(1, attributes);
+                }
                 throw err;
             } finally {
                 inFlight -= 1;
