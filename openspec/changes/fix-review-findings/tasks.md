@@ -36,8 +36,8 @@
 
 ## 6. API clean shutdown
 
-- [ ] 6.1 In `src/api/index.ts`, add a `shuttingDown` guard. Await `server.close()` (plus `closeIdleConnections()`) raced against a 5 s timeout that ends in `closeAllConnections()`, then close the queue and Redis and flush telemetry. Keep functions within the lint limits (extract helpers if needed) and verify `make lint` passes
-- [ ] 6.2 Verify by hand in compose: post a large batch and run `docker compose kill -s SIGTERM api` while it is in flight. Check that the request gets `202`, the records are processed by the worker, and the api logs one "Received SIGTERM" line. Then send SIGTERM and SIGINT in quick succession and check there is a single shutdown log line and exit code 0
+- [x] 6.1 In `src/api/index.ts`, add a `shuttingDown` guard. Await `server.close()` (plus `closeIdleConnections()`) raced against a 5 s timeout that ends in `closeAllConnections()`, then close the queue and Redis and flush telemetry. Keep functions within the lint limits (extract helpers if needed) and verify `make lint` passes
+- [x] 6.2 Verify by hand in compose: post a large batch and run `docker compose kill -s SIGTERM api` while it is in flight. Check that the request gets `202`, the records are processed by the worker, and the api logs one "Received SIGTERM" line. Then send SIGTERM and SIGINT in quick succession and check there is a single shutdown log line and exit code 0
 
 ## 7. nginx JSON 413
 
