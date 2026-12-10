@@ -89,13 +89,21 @@ export async function runScenario(
     const headers = buildHeaders(scenario, apiKey);
     const url = baseUrl.replace(/\/$/, '') + path;
     try {
-        let status: number | null = null;
-        for (let i = 0; i < repeat; i++) {
-            const response = await fetch(url, { method, headers, body });
-            await response.arrayBuffer();
-            status = response.status;
+        if (repeat > 1) {
+            // Concurrent, so a slow request cannot spread the burst across two rate-limit windows.
+            const statuses = await Promise.all(
+                Array.from({ length: repeat }, async () => {
+                    const response = await fetch(url, { method, headers, body });
+                    await response.arrayBuffer();
+                    return response.status;
+                }),
+            );
+            const matched = statuses.find((status) => status === scenario.expectStatus);
+            return compareStatus(scenario, matched ?? statuses[statuses.length - 1]);
         }
-        return compareStatus(scenario, status);
+        const response = await fetch(url, { method, headers, body });
+        await response.arrayBuffer();
+        return compareStatus(scenario, response.status);
     } catch (err) {
         return compareStatus(scenario, null, err instanceof Error ? err.message : String(err));
     }

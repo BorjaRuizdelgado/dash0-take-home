@@ -7,7 +7,7 @@ export interface ScenarioRequest {
     headers?: Record<string, string>;
     /** Raw request body, already serialised (lets a scenario send invalid JSON). */
     body?: string;
-    /** Number of sequential sends (default 1). Only the final response status is compared. */
+    /** Number of concurrent sends (default 1). The scenario passes if any response has the expected status. */
     repeat?: number;
 }
 

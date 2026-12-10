@@ -94,7 +94,7 @@ jsonPost('batch of two', [record(), record({ level: 'error' })], 202),
 
 Each entry has a unique `name`, a `request` (`method`, `path`, optional `headers`, and a raw `body` string) and an `expectStatus`. Use `JSON.stringify` for JSON bodies, or pass a raw string to send malformed JSON. The runner in `harness/run.ts` does not change when scenarios are added. `harness/integration.test.ts` runs every scenario against `createApp()` on an ephemeral port, so `make check` covers new scenarios too.
 
-Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` or its own `Authorization` header. A request can set `repeat: N` to send N times in a row and compare only the last status; the burst scenario uses this to expect `429`. The runner pauses briefly between scenarios, and waits out the rate-limit window before a burst, so earlier scenarios are not throttled.
+Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` or its own `Authorization` header. A request can set `repeat: N` to send N requests concurrently; the scenario passes if any response has the expected status. The burst scenario uses this to expect `429`. The sends are concurrent so that a slow request cannot spread the burst across two rate-limit windows. The runner pauses briefly between scenarios, and waits out the rate-limit window before a burst, so earlier scenarios are not throttled.
 
 ## Queue and worker
 

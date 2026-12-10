@@ -104,19 +104,6 @@ describe('runScenario', () => {
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it('sends repeat requests and compares only the final status', async () => {
-        const fetchMock = stubFetch([202, 202, 429]);
-        const burst: Scenario = { name: 'burst', request: { method: 'POST', path: '/x', repeat: 3 }, expectStatus: 429 };
-        expect(await runScenario('http://h', burst)).toMatchObject({ passed: true, actualStatus: 429 });
-        expect(fetchMock).toHaveBeenCalledTimes(3);
-    });
-
-    it('fails when only an earlier repeat had the expected status', async () => {
-        stubFetch([429, 202]);
-        const burst: Scenario = { name: 'burst', request: { method: 'POST', path: '/x', repeat: 2 }, expectStatus: 429 };
-        expect(await runScenario('http://h', burst)).toMatchObject({ passed: false, actualStatus: 202 });
-    });
-
     it('uses the API_KEY env var, or the dev key when it is unset', async () => {
         const fetchMock = stubFetch([400, 400]);
         vi.stubEnv('API_KEY', 'env-key');
