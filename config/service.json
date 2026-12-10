@@ -1,0 +1,12 @@
+{
+    "rateLimit": {
+        "limit": 10,
+        "windowMs": 1000
+    },
+    "apiKeys": [
+        {
+            "id": "demo",
+            "key": "dev-key-change-me"
+        }
+    ]
+}
