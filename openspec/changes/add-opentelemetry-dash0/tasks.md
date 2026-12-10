@@ -19,7 +19,7 @@ Each group is one PR, in order.
 
 ## 3. PR3: Metrics and log correlation
 
-- [ ] 3.1 Add `src/shared/metrics.ts` with accepted-records counter, queue-depth gauge, job-duration histogram, failed-jobs counter; unit tests with an in-memory metric reader
+- [x] 3.1 Add `src/shared/metrics.ts` with accepted-records counter, queue-depth gauge, job-duration histogram, failed-jobs counter; unit tests with an in-memory metric reader
 - [ ] 3.2 Add `trace_id`/`span_id` to JSON log helpers; test that a log inside an active span carries them and one outside does not
 - [ ] 3.3 Verify metrics arrive in Dash0 under `make scale N=3 W=2` and update docs
 

@@ -4,5 +4,5 @@
     "noEmit": false,
     "rootDir": "./src"
   },
-  "exclude": ["node_modules", "dist", "src/**/*.test.ts", "harness/**/*"]
+  "exclude": ["node_modules", "dist", "src/**/*.test.ts", "src/shared/testMetrics.ts", "harness/**/*"]
 }

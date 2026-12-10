@@ -8,6 +8,7 @@ import { config } from './config';
 import type { LogRecord } from '../shared/logRecord';
 import { stdoutSink, type LogSink } from './logs/sink';
 import { createQueueTelemetry, LOG_QUEUE_NAME } from '../shared/queue';
+import { observeQueueDepth } from '../shared/metrics';
 import { shutdownTelemetry } from '../shared/telemetry';
 import { createQueueSink } from './queue/queueSink';
 
@@ -33,6 +34,10 @@ function createQueueResources(redisUrl: string): QueueResources {
 
 const keyStore = createMemoryKeyStore(config.apiKeys);
 const queueResources = config.redisUrl ? createQueueResources(config.redisUrl) : undefined;
+if (queueResources) {
+    // Every API replica reports the same global queue depth, so aggregate across replicas with max, not sum.
+    observeQueueDepth(() => queueResources.queue.getWaitingCount());
+}
 const sink: LogSink = queueResources ? queueResources.sink : stdoutSink;
 const sinkMode = queueResources ? 'queue' : 'stdout';
 const app = createApp(sink, { ...config, keyStore });

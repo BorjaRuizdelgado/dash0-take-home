@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { recordsAccepted } from '../../shared/metrics';
 import { createBatchSchema } from './schema';
 import type { LogSink } from './sink';
 
@@ -32,6 +33,7 @@ export function createLogsRouter(sink: LogSink, maxBatchSize: number): Router {
             next(err);
             return;
         }
+        recordsAccepted.add(parsed.data.length);
         res.status(202).json({ accepted: parsed.data.length });
     });
 

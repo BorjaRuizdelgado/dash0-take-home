@@ -1,6 +1,7 @@
 import { type Span, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Job } from 'bullmq';
 import type { LogRecord } from '../shared/logRecord';
+import { jobDuration, jobsFailed } from '../shared/metrics';
 
 export interface ProcessorDeps {
     minDelayMs?: number;
@@ -54,6 +55,8 @@ export function createProcessor(deps: ProcessorDeps = {}): (job: ProcessorJob) =
 
     return (job) =>
         trace.getTracer('log-ingestion-service').startActiveSpan('log.process', async (span) => {
+            const started = performance.now();
+            const attributes = { 'log.level': job.data.level };
             try {
                 describeJob(span, job);
                 const queueDepth = startQueueDepthLookup(getQueueDepth);
@@ -66,9 +69,11 @@ export function createProcessor(deps: ProcessorDeps = {}): (job: ProcessorJob) =
                 write(JSON.stringify(job.data) + '\n');
             } catch (err) {
                 recordFailure(span, err);
+                jobsFailed.add(1, attributes);
                 throw err;
             } finally {
                 span.end();
+                jobDuration.record((performance.now() - started) / 1000, attributes);
             }
         });
 }
