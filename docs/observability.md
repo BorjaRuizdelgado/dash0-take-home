@@ -21,7 +21,7 @@ The API and the worker emit OpenTelemetry traces. A single trace follows a reque
 
 No job fails in normal traffic, so retries and error spans need a trigger:
 
-- **Per record:** `"meta": { "simulateFailure": true }` makes every attempt for that record fail with `SimulatedFailureError`. The record is retried and ends in BullMQ's failed set after 3 attempts. `make harness` sends one such record (scenario `simulated failure`).
+- **Per record:** `"meta": { "simulateFailure": true }` makes every attempt for that record fail with `SimulatedFailureError`. The record is retried and ends in BullMQ's failed set after 4 attempts (1 try plus 3 retries, so `worker.retry_count` reaches 3). `make harness` sends one such record (scenario `simulated failure`).
 - **Random share:** `WORKER_FAILURE_RATE` (0 to 1, default `0`) fails that share of attempts, so most records still succeed on a retry. For example `WORKER_FAILURE_RATE=0.3 make up`. The worker refuses to start if the value is not a number in that range.
 
 A simulated failure happens after the processing delay and before the record is written, so a failed attempt prints nothing to STDOUT.
@@ -140,6 +140,6 @@ Checked on 2026-12-10 with `make scale N=3 W=2` and `make harness`, exporting th
 Failure simulation, checked on 2026-12-10 with `WORKER_FAILURE_RATE=0.3 make up`, `make harness` and one extra batch of 30 records:
 
 - **Spans:** 111 `log.process` spans in Dash0, 74 `UNSET` and 37 `ERROR`, each error with an exception event. 3 errors came from `meta.simulateFailure` and 34 from the failure rate. Spans with `worker.retry_count` 1 and 2 are present.
-- **Forced failure:** the `simulated failure` record (`log.service=harness`) has three `ERROR` spans in one trace, with `worker.retry_count` 0, 1 and 2, and ends in BullMQ's failed set.
+- **Forced failure:** the `simulated failure` record (`log.service=harness`) has three `ERROR` spans in one trace, with `worker.retry_count` 0, 1 and 2, and ends in BullMQ's failed set. This run used 3 attempts. Re-checked after the switch to 4: one forced-failure record produced four `ERROR` spans in one trace, with `worker.retry_count` 0 to 3.
 - **Attributes:** records without `meta.service` show `log.service=unknown`; `worker.concurrency=5` and `worker.in_flight` reaches 5.
 - **Metrics:** `records.accepted` 78, `jobs.processed` 74, `jobs.failed` 37 and `jobs.in_flight` 0 once the queue drained. 74 + 4 jobs left in the failed set = 78.

@@ -16,8 +16,8 @@ const records: LogRecord[] = [
 ];
 
 describe('JOB_OPTIONS', () => {
-    it('retries three times with a fixed 1000ms backoff', () => {
-        expect(JOB_OPTIONS.attempts).toBe(3);
+    it('allows 4 attempts (1 try plus 3 retries) with a fixed 1000ms backoff', () => {
+        expect(JOB_OPTIONS.attempts).toBe(4);
         expect(JOB_OPTIONS.backoff).toEqual({ type: 'fixed', delay: 1000 });
     });
 });

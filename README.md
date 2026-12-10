@@ -111,7 +111,7 @@ Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` o
 
 Behaviour:
 
-- Up to 3 attempts per record, with a fixed 1 s backoff between attempts.
+- Up to 3 retries per record (4 attempts in total), with a fixed 1 s backoff between attempts.
 - Failed jobs are kept (last 1000) in BullMQ's failed set.
 - To see failures and retries, send a record with `"meta": {"simulateFailure": true}` (it fails every attempt) or set `WORKER_FAILURE_RATE` (see [docs/observability.md](docs/observability.md#triggering-failures)).
 - Concurrency is 5 per worker by default.

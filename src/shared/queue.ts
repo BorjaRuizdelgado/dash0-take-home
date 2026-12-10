@@ -5,7 +5,8 @@ import { BullMQOtel } from 'bullmq-otel';
 export const LOG_QUEUE_NAME = 'logs';
 
 export const JOB_OPTIONS: JobsOptions = {
-    attempts: 3,
+    // The brief says "retried up to 3 times": 1 try plus 3 retries, so worker.retry_count reaches 3.
+    attempts: 4,
     backoff: { type: 'fixed', delay: 1000 },
     removeOnComplete: true,
     removeOnFail: 1000,

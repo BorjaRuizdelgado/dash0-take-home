@@ -13,6 +13,7 @@ Agent0 (Dash0) reviewed the telemetry from a `make harness` run and found gaps i
 ## What Changes
 
 - Worker can fail on purpose: a record with `meta.simulateFailure: true` fails every attempt, and `WORKER_FAILURE_RATE` (0–1, default 0) fails a random share of attempts. Failures go through the normal retry path.
+- Retries match the brief: `attempts: 4` (1 try plus 3 retries) instead of 3 attempts in total.
 - `log.service` defaults to `unknown` when the record has no `meta.service`.
 - `log.process` spans carry `worker.concurrency` (configured limit) and `worker.in_flight` (jobs running in this worker process, including this one).
 - New metrics: `jobs.processed` counter and `jobs.in_flight` up-down counter.
