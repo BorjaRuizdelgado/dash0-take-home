@@ -29,6 +29,8 @@ Express is already a dependency, but plain `http` keeps the UI separate from the
 
 **One static `index.html` with inline CSS and JS.** System font stack, a header with the base URL and API key inputs and a "Run all" button, a summary bar (passed / failed / duration), and a table: status dot, scenario name, `METHOD path`, expected, actual, and a small run button. Pass rows green, fail rows red with the error under the name, pending rows dimmed with a spinner while a run is in flight; buttons disabled during a run. `prefers-color-scheme` for dark mode. A full run takes a few seconds (pacing + burst wait), so a single response with a spinner is fine; no streaming.
 
+**Request details per scenario.** Each row can expand to show the request as raw HTTP: `METHOD <base URL><path>`, headers, a blank line, then the body. `GET /api/scenarios` returns each scenario's own headers, whether the runner adds the API key (`sendsApiKey`, from the same header module the runner uses, so the page cannot disagree with what is sent), the body, and its size in bytes. The page fills in the base URL and `Authorization: Bearer <key>` from its fields, so the preview follows edits. Valid JSON bodies are pretty-printed for reading (the wire body is compact); invalid JSON is shown as is. Bodies over 2 KB are cut, with the full size shown, so the oversize scenario does not put 1 MB in the page.
+
 **`make harness-ui` and `pnpm harness:ui`.** The make target documents `HARNESS_UI_PORT`, `BASE_URL` and `API_KEY`.
 
 ## Risks / Trade-offs

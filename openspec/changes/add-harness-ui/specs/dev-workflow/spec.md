@@ -25,6 +25,11 @@ The project SHALL provide a local web UI, started by a Makefile target, that lis
 - **WHEN** the developer changes the base URL or API key on the page and runs
 - **THEN** requests go to that base URL with that key
 
+#### Scenario: See the request before sending it
+- **WHEN** the developer expands a scenario on the page
+- **THEN** the page shows the request that will be sent: method and full URL built from the base URL field, every header including `Authorization` with the key from the API key field when the scenario sends it, the body, and the number of concurrent sends for a burst
+- **AND** the shown URL and `Authorization` header follow edits to the base URL and API key fields
+
 ### Requirement: Harness UI is local only
 The harness UI server SHALL listen on the loopback interface only and SHALL reject a run request that names an unknown scenario with a `400` response.
 

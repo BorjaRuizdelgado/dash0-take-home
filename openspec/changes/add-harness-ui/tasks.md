@@ -18,3 +18,9 @@
 - [x] 4.1 Add `"harness:ui": "tsx harness/ui/server.ts"` to `package.json` and a `harness-ui` Makefile target (in `.PHONY`, with a `##` help line naming `HARNESS_UI_PORT`, `BASE_URL`, `API_KEY`). Verify `make help` lists it and `make harness-ui` prints `http://127.0.0.1:4000`.
 - [x] 4.2 Add a short "Harness UI" subsection to the README's request harness section (command, port, env defaults, localhost-only note) and verify the documented command works as written.
 - [x] 4.3 Run `make check` and verify it passes.
+
+## 5. Request details
+
+- [ ] 5.1 Move `buildHeaders` from `harness/run.ts` into `harness/headers.ts` and add `sendsApiKey(scenario)` (used by `buildHeaders`); add `harness/ui/requestPreview.ts` with a pure `describeRequest(scenario)` (method, path, own headers, `sendsApiKey`, body cut at 2 KB with `bodyBytes` and `bodyTruncated`, JSON pretty-printed when valid, `repeat`); `GET /api/scenarios` returns it per scenario. Unit tests for both modules, server test updated. Verify `make check` passes.
+- [ ] 5.2 In `harness/ui/index.html`, add a per-row toggle and an "Expand all" control that show the request as raw HTTP (`METHOD url`, headers, blank line, body, "×N concurrent" for bursts, truncation note), with the URL and `Authorization` value following the base URL and API key fields. Verify in a browser that the preview matches the request and follows field edits.
+
