@@ -1,3 +1,5 @@
+import { describeError } from './errors';
+import { buildHeaders } from './headers';
 import { scenarios as allScenarios, type Scenario } from './scenarios';
 
 export const DEFAULT_BASE_URL = 'http://localhost:8080';
@@ -67,19 +69,6 @@ export const DEFAULT_WINDOW_MS = 1000;
 /** Extra wait after the rate-limit window so a burst starts with an empty budget. */
 const BURST_MARGIN_MS = 100;
 
-function hasAuthorization(headers: Record<string, string> | undefined): boolean {
-    return Object.keys(headers ?? {}).some((name) => name.toLowerCase() === 'authorization');
-}
-
-/** Pure: request headers for a scenario. Adds the API key unless auth is off or the scenario sets its own. */
-export function buildHeaders(scenario: Scenario, apiKey: string): Record<string, string> {
-    const ownHeaders = scenario.request.headers ?? {};
-    if (scenario.auth === false || hasAuthorization(ownHeaders)) {
-        return { ...ownHeaders };
-    }
-    return { ...ownHeaders, Authorization: `Bearer ${apiKey}` };
-}
-
 export async function runScenario(
     baseUrl: string,
     scenario: Scenario,
@@ -105,7 +94,7 @@ export async function runScenario(
         await response.arrayBuffer();
         return compareStatus(scenario, response.status);
     } catch (err) {
-        return compareStatus(scenario, null, err instanceof Error ? err.message : String(err));
+        return compareStatus(scenario, null, describeError(err));
     }
 }
 
@@ -116,6 +105,8 @@ export interface PaceOptions {
     windowMs?: number;
     /** Injectable for tests. */
     sleep?: (ms: number) => Promise<void>;
+    /** API key sent as a bearer token; defaults to API_KEY env or the dev key. */
+    apiKey?: string;
 }
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -136,7 +127,7 @@ export async function runScenarios(
         if ((scenario.request.repeat ?? 1) > 1) {
             await sleep(windowMs + BURST_MARGIN_MS);
         }
-        results.push(await runScenario(baseUrl, scenario));
+        results.push(await runScenario(baseUrl, scenario, options.apiKey));
     }
     return results;
 }
