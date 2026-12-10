@@ -1,0 +1,49 @@
+# log-queue Specification
+
+## Purpose
+TBD - created by archiving change add-queue-worker. Update Purpose after archive.
+
+## Requirements
+
+### Requirement: Accepted records are queued
+The service SHALL place each record of an accepted batch on a shared queue as an independent unit of work before responding `202`.
+
+#### Scenario: Batch queued
+- **WHEN** a client posts a valid batch of three records
+- **THEN** three units of work are on the queue and the response is `202` with `accepted: 3`
+
+#### Scenario: Queue survives API restart
+- **WHEN** records are queued and the API restarts before they are processed
+- **THEN** a worker still processes them
+
+### Requirement: Worker retrieves and processes records
+A worker service SHALL pull records from the queue, wait a random delay between 1 and 5 seconds per record, then write the record to STDOUT as one JSON line.
+
+#### Scenario: Record processed
+- **WHEN** a record is on the queue and a worker is running
+- **THEN** the record appears on the worker's STDOUT after a delay of 1 to 5 seconds
+
+### Requirement: Bounded concurrency
+A worker SHALL process at most 5 records at the same time (configurable).
+
+#### Scenario: Burst of records
+- **WHEN** 20 records are queued
+- **THEN** no more than 5 are being processed at any moment and all 20 are eventually processed
+
+### Requirement: Retries
+If processing a record fails, it SHALL be retried, for up to 3 attempts in total. After the last failed attempt the record SHALL be kept as failed and not retried again.
+
+#### Scenario: Succeeds on retry
+- **WHEN** processing fails twice and succeeds on the third attempt
+- **THEN** the record is processed exactly once successfully
+
+#### Scenario: Exhausted retries
+- **WHEN** processing fails on all 3 attempts
+- **THEN** the record is marked failed and no further attempt is made
+
+### Requirement: Clean shutdown
+On `SIGTERM` or `SIGINT` the worker SHALL stop taking new records, finish those in progress, then exit.
+
+#### Scenario: Stop during processing
+- **WHEN** the worker receives `SIGTERM` while records are in progress
+- **THEN** it exits with code 0 after the in-progress records complete
