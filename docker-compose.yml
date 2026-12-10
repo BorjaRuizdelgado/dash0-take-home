@@ -30,6 +30,8 @@ services:
     environment:
       REDIS_URL: redis://redis:6379
       WORKER_CONCURRENCY: "5"
+      # Share of attempts that fail on purpose (0-1), to exercise retries. 0 disables it.
+      WORKER_FAILURE_RATE: ${WORKER_FAILURE_RATE:-0}
       OTEL_SERVICE_NAME: log-worker
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc

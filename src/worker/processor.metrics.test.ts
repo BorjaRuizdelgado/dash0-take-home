@@ -35,6 +35,20 @@ describe('processor metrics', () => {
         expect(points[0].value.count).toBe(1);
         expect(points[0].attributes).toEqual({ 'log.level': 'error' });
         expect(counterTotal(collected, 'jobs.failed')).toBe(0);
+        expect(counterTotal(collected, 'jobs.processed')).toBe(1);
+    });
+
+    it('raises jobs.in_flight while a job runs and lowers it when the job ends', async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        const running = createProcessor(fakes({ sleep: () => gate }))({ data: record, attemptsMade: 0 });
+
+        expect(counterTotal(await testMetrics.collect(), 'jobs.in_flight')).toBe(1);
+        release();
+        await running;
+        expect(counterTotal(await testMetrics.collect(), 'jobs.in_flight')).toBe(-1);
     });
 
     it('records the duration including the processing delay', async () => {
@@ -57,6 +71,7 @@ describe('processor metrics', () => {
         await expect(processing).rejects.toThrow('stdout closed');
         const collected = await testMetrics.collect();
         expect(counterTotal(collected, 'jobs.failed')).toBe(1);
+        expect(counterTotal(collected, 'jobs.processed')).toBe(0);
         expect(dataPointsOf<Histogram>(collected, 'job.duration')).toHaveLength(1);
     });
 });

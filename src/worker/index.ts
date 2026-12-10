@@ -2,12 +2,20 @@
 import { telemetry } from '../shared/instrument';
 import IORedis from 'ioredis';
 import { Queue, Worker } from 'bullmq';
-import { config } from './config';
+import { loadWorkerConfig } from './config';
 import type { LogRecord } from '../shared/logRecord';
 import { createQueueTelemetry, LOG_QUEUE_NAME } from '../shared/queue';
 import { shutdownTelemetry } from '../shared/telemetry';
 import { log } from '../shared/log';
 import { createProcessor } from './processor';
+
+let config: ReturnType<typeof loadWorkerConfig>;
+try {
+    config = loadWorkerConfig();
+} catch (err) {
+    log('error', err instanceof Error ? err.message : String(err), {}, process.stderr);
+    process.exit(1);
+}
 
 if (!config.redisUrl) {
     log('error', 'REDIS_URL is required to run the worker', {}, process.stderr);
@@ -20,7 +28,11 @@ const connection = new IORedis(config.redisUrl, { maxRetriesPerRequest: null });
 const depthQueue = new Queue<LogRecord>(LOG_QUEUE_NAME, { connection });
 const worker = new Worker<LogRecord>(
     LOG_QUEUE_NAME,
-    createProcessor({ getQueueDepth: () => depthQueue.getWaitingCount() }),
+    createProcessor({
+        getQueueDepth: () => depthQueue.getWaitingCount(),
+        concurrency: config.concurrency,
+        failureRate: config.failureRate,
+    }),
     {
         connection,
         concurrency: config.concurrency,
@@ -46,7 +58,7 @@ worker.on('failed', (job, err) => {
     );
 });
 
-log('info', 'Worker started', { concurrency: config.concurrency });
+log('info', 'Worker started', { concurrency: config.concurrency, failureRate: config.failureRate });
 
 let shuttingDown = false;
 

@@ -43,8 +43,8 @@ describe('harness against createApp()', () => {
     });
 
     it('does not sink records from rejected batches', () => {
-        // Accepted scenarios: single (1) + without meta (1) + batch of three (3) + valid API key (1),
-        // plus the burst's first `limit` requests, which are accepted before the limiter returns 429.
-        expect(accepted).toHaveLength(1 + 1 + 3 + 1 + config.rateLimit.limit);
+        // Accepted scenarios: single (1) + without meta (1) + batch of three (3) + simulated failure (1, it fails
+        // later in the worker) + valid API key (1), plus the burst's first `limit` requests, which are accepted before the limiter returns 429.
+        expect(accepted).toHaveLength(1 + 1 + 3 + 1 + 1 + config.rateLimit.limit);
     });
 });

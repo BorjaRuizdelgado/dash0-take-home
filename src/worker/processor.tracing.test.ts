@@ -54,13 +54,40 @@ describe('createProcessor log.process span', () => {
         expect(span.attributes['worker.retry_count']).toBe(0);
     });
 
-    it('creates the span without log.service when the record has no meta.service', async () => {
+    it('sets log.service to unknown when the record has no meta.service', async () => {
         const withoutMeta: LogRecord = { timestamp: record.timestamp, level: record.level, message: record.message };
         await runProcessor(withoutMeta, 0, fakes({ getQueueDepth: async () => 0 }));
 
         const span = onlySpan();
         expect(span.attributes['log.level']).toBe('error');
-        expect(span.attributes).not.toHaveProperty('log.service');
+        expect(span.attributes['log.service']).toBe('unknown');
+    });
+
+    it('records the concurrency limit and the jobs in flight when each job starts', async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        const process = createProcessor(fakes({ concurrency: 5, sleep: () => gate }));
+        const runs = [process({ data: record, attemptsMade: 0 }), process({ data: record, attemptsMade: 0 })];
+        release();
+        await Promise.all(runs);
+        await process({ data: record, attemptsMade: 0 });
+
+        const spans = exporter.getFinishedSpans().filter((span) => span.name === SPAN_NAME);
+        expect(spans.map((span) => span.attributes['worker.in_flight'])).toEqual([1, 2, 1]);
+        expect(spans.every((span) => span.attributes['worker.concurrency'] === 5)).toBe(true);
+    });
+
+    it('marks the span as failed with a SimulatedFailureError for meta.simulateFailure', async () => {
+        const failing: LogRecord = { ...record, meta: { service: 'disk-monitor', simulateFailure: true } };
+        await expect(runProcessor(failing, 2, fakes())).rejects.toThrow('meta.simulateFailure');
+
+        const span = onlySpan();
+        expect(span.status.code).toBe(SpanStatusCode.ERROR);
+        expect(span.attributes['worker.retry_count']).toBe(2);
+        const exception = span.events.find((event) => event.name === 'exception');
+        expect(exception?.attributes?.['exception.type']).toBe('SimulatedFailureError');
     });
 
     it('reports the attempt number as worker.retry_count on a retry', async () => {

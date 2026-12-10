@@ -1,4 +1,11 @@
-import { type Attributes, type Counter, type Histogram, type ObservableGauge, metrics } from '@opentelemetry/api';
+import {
+    type Attributes,
+    type Counter,
+    type Histogram,
+    type ObservableGauge,
+    type UpDownCounter,
+    metrics,
+} from '@opentelemetry/api';
 
 // The single place where service instrument names are defined. All instruments are no-ops until a MeterProvider is
 // registered (the SDK is off by default). They are created on first use rather than at import time, because the
@@ -10,6 +17,8 @@ interface Instruments {
     recordsAccepted: Counter;
     jobDuration: Histogram;
     jobsFailed: Counter;
+    jobsProcessed: Counter;
+    jobsInFlight: UpDownCounter;
     queueDepth: ObservableGauge;
 }
 
@@ -31,6 +40,14 @@ function getInstruments(): Instruments {
                 unit: '{job}',
                 description: 'Job attempts that failed',
             }),
+            jobsProcessed: meter.createCounter('jobs.processed', {
+                unit: '{job}',
+                description: 'Job attempts that completed successfully',
+            }),
+            jobsInFlight: meter.createUpDownCounter('jobs.in_flight', {
+                unit: '{job}',
+                description: 'Jobs currently being processed',
+            }),
             queueDepth: meter.createObservableGauge('queue.depth', {
                 unit: '{job}',
                 description: 'Jobs waiting in the log queue',
@@ -50,6 +67,14 @@ export const jobDuration = {
 
 export const jobsFailed = {
     add: (count: number, attributes?: Attributes): void => getInstruments().jobsFailed.add(count, attributes),
+};
+
+export const jobsProcessed = {
+    add: (count: number, attributes?: Attributes): void => getInstruments().jobsProcessed.add(count, attributes),
+};
+
+export const jobsInFlight = {
+    add: (delta: number): void => getInstruments().jobsInFlight.add(delta),
 };
 
 /**

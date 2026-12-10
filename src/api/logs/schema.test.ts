@@ -19,6 +19,14 @@ describe('LogRecordSchema accepts', () => {
         expect(LogRecordSchema.safeParse(record({ meta: { host: 'prod-1', service: 'disk' } })).success).toBe(true);
     });
 
+    it('a record with meta.simulateFailure as a boolean', () => {
+        expect(LogRecordSchema.safeParse(record({ meta: { simulateFailure: true } })).success).toBe(true);
+    });
+
+    it('rejects meta.simulateFailure that is not a boolean', () => {
+        expect(LogRecordSchema.safeParse(record({ meta: { simulateFailure: 'yes' } })).success).toBe(false);
+    });
+
     it.each(['debug', 'info', 'warn', 'error'])('level %s', (level) => {
         expect(LogRecordSchema.safeParse(record({ level })).success).toBe(true);
     });
