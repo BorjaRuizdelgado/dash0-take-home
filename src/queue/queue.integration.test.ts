@@ -1,0 +1,134 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Queue, Worker, type Job } from 'bullmq';
+import IORedis from 'ioredis';
+import type { LogRecord } from '../logs/schema';
+import { createQueueSink } from './queueSink';
+
+const TEST_TIMEOUT_MS = 15_000;
+
+const record: LogRecord = { timestamp: '2024-11-01T12:00:00Z', level: 'info', message: 'hello' };
+
+function makeRecords(count: number): LogRecord[] {
+    return Array.from({ length: count }, (_, i) => ({ ...record, message: `message ${i}` }));
+}
+
+function waitForWorkerEvent(
+    worker: Worker<LogRecord>,
+    event: 'completed' | 'failed',
+    predicate: (job: Job<LogRecord> | undefined) => boolean,
+): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+        const cleanup = () => {
+            clearTimeout(timer);
+            worker.off(event, listener);
+        };
+        const timer = setTimeout(() => {
+            cleanup();
+            reject(new Error(`timed out after ${TEST_TIMEOUT_MS}ms waiting for worker '${event}'`));
+        }, TEST_TIMEOUT_MS);
+        const listener = (job: Job<LogRecord> | undefined) => {
+            if (predicate(job)) {
+                cleanup();
+                resolve();
+            }
+        };
+        worker.on(event, listener);
+    });
+}
+
+describe.skipIf(!process.env.REDIS_URL)('log queue against real Redis', () => {
+    let queueName: string;
+    let queue: Queue<LogRecord>;
+    let worker: Worker<LogRecord> | undefined;
+    let connections: IORedis[];
+
+    function createConnection(): IORedis {
+        const connection = new IORedis(process.env.REDIS_URL ?? '', { maxRetriesPerRequest: null });
+        connections.push(connection);
+        return connection;
+    }
+
+    function startWorker(processor: (job: Job<LogRecord>) => Promise<void>, concurrency = 1): Worker<LogRecord> {
+        worker = new Worker<LogRecord>(queueName, processor, { connection: createConnection(), concurrency });
+        return worker;
+    }
+
+    beforeEach(() => {
+        queueName = `logs-test-${randomUUID()}`;
+        connections = [];
+        queue = new Queue<LogRecord>(queueName, { connection: createConnection() });
+    });
+
+    afterEach(async () => {
+        await worker?.close();
+        worker = undefined;
+        await queue.obliterate({ force: true });
+        await queue.close();
+        for (const connection of connections) {
+            connection.disconnect();
+        }
+    });
+
+    describe('retries', () => {
+        it('retries a flaky processor until it succeeds on attempt 3', async () => {
+            const attemptsSeen: number[] = [];
+            const written: LogRecord[] = [];
+            const w = startWorker(async (job) => {
+                attemptsSeen.push(job.attemptsMade);
+                if (job.attemptsMade < 2) {
+                    throw new Error(`flaky failure on attempt ${job.attemptsMade + 1}`);
+                }
+                written.push(job.data);
+            });
+            const completed = waitForWorkerEvent(w, 'completed', () => true);
+
+            await createQueueSink(queue).push([record]);
+            await completed;
+
+            expect(attemptsSeen).toHaveLength(3);
+            expect(written).toEqual([record]);
+        }, TEST_TIMEOUT_MS);
+
+        it('moves an always-failing job to the failed set after 3 attempts and stops retrying', async () => {
+            const processor = vi.fn(async (): Promise<void> => {
+                throw new Error('always failing');
+            });
+            const w = startWorker(processor);
+            const failedFinal = waitForWorkerEvent(w, 'failed', (job) => job?.attemptsMade === 3);
+
+            await createQueueSink(queue).push([record]);
+            await failedFinal;
+
+            expect(processor).toHaveBeenCalledTimes(3);
+            expect(await queue.getFailedCount()).toBe(1);
+
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            expect(processor).toHaveBeenCalledTimes(3);
+        }, TEST_TIMEOUT_MS);
+    });
+
+    describe('concurrency', () => {
+        it('processes 20 jobs in parallel with at most 5 in flight', async () => {
+            const jobCount = 20;
+            let inFlight = 0;
+            let maxInFlight = 0;
+            let processed = 0;
+            const w = startWorker(async () => {
+                inFlight += 1;
+                maxInFlight = Math.max(maxInFlight, inFlight);
+                await new Promise((resolve) => setTimeout(resolve, 50));
+                inFlight -= 1;
+                processed += 1;
+            }, 5);
+            const allCompleted = waitForWorkerEvent(w, 'completed', () => processed === jobCount);
+
+            await createQueueSink(queue).push(makeRecords(jobCount));
+            await allCompleted;
+
+            expect(processed).toBe(jobCount);
+            expect(maxInFlight).toBeLessThanOrEqual(5);
+            expect(maxInFlight).toBeGreaterThan(1);
+        }, TEST_TIMEOUT_MS);
+    });
+});
