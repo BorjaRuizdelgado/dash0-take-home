@@ -26,13 +26,6 @@ The service SHALL limit authenticated requests to `/logs/*` per API key to `rate
 - **WHEN** the config sets `limit: 2`
 - **THEN** the third request in a window gets `429`
 
-### Requirement: Exact limit across replicas
-The compose load balancer SHALL route all requests carrying the same `Authorization` header to the same replica, so the in-memory limit holds when scaled.
-
-#### Scenario: Scaled burst
-- **WHEN** three replicas run and one key sends a burst through nginx
-- **THEN** the burst is limited at the configured rate, not three times it
-
 ### Requirement: Harness covers auth and rate limiting
 Harness scenarios SHALL support request headers and a repeat count. The harness SHALL send a key taken from `API_KEY` (default: the key in the committed config) and include scenarios for missing key, invalid key and a burst expecting `429`.
 
