@@ -9,7 +9,7 @@ REDIS_URL ?= redis://localhost:6379
 # Pinned OpenTelemetry Collector image; keep in sync with docker-compose.yml.
 OTELCOL_IMAGE ?= otel/opentelemetry-collector-contrib:0.116.1
 
-.PHONY: help install dev start lint typecheck test test-integration check up down scale logs harness redis worker otel-validate
+.PHONY: help install dev start lint typecheck test test-integration check up down scale logs harness harness-ui redis worker otel-validate
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
@@ -58,6 +58,9 @@ logs: ## Follow compose logs (Ctrl-C to stop)
 
 harness: ## Run the request harness (BASE_URL, API_KEY, SCENARIO=<name>; defaults localhost:8080 and the dev key)
 	$(PNPM) harness "$(SCENARIO)"
+
+harness-ui: ## Serve the harness web UI on 127.0.0.1 (HARNESS_UI_PORT, default 4000; BASE_URL and API_KEY prefill the page)
+	$(PNPM) harness:ui
 
 redis: ## Run a throwaway Redis on localhost:6379 for host runs
 	docker run --rm -d --name log-service-redis -p 6379:6379 redis:7-alpine
