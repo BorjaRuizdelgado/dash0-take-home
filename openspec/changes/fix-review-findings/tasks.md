@@ -41,8 +41,8 @@
 
 ## 7. nginx JSON 413
 
-- [ ] 7.1 In `nginx.conf`, set `client_max_body_size 2m;` and add `error_page 413 = @payload_too_large;` with a named location that returns JSON `{"error":"Payload too large"}` as `application/json`. Verify with `make up`: a 1.5 MB body and a 3 MB body to `localhost:8080/logs/json` both get `413` with a JSON body
-- [ ] 7.2 Remove the "Oversize body via nginx" entry from `docs/known-issues.md`
+- [x] 7.1 In `nginx.conf`, set `client_max_body_size 2m;` and add `error_page 413 = @payload_too_large;` with a named location that returns JSON `{"error":"Payload too large"}` as `application/json`. Verify with `make up`: a 1.5 MB body and a 3 MB body to `localhost:8080/logs/json` both get `413` with a JSON body
+- [x] 7.2 Remove the "Oversize body via nginx" entry from `docs/known-issues.md`
 
 ## 8. Startup log known issue
 
