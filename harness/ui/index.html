@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request harness</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --surface-alt: #f0f2f5;
+    --text: #1c2026;
+    --muted: #5f6672;
+    --border: #d8dce3;
+    --accent: #2456d3;
+    --accent-text: #ffffff;
+    --focus: #2456d3;
+    --pass: #15803d;
+    --fail: #b42318;
+    --fail-bg: #fdf0ee;
+    --idle: #9aa1ad;
+    --input-bg: #ffffff;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-alt: #1d2129;
+      --text: #e6e8ec;
+      --muted: #9aa3b2;
+      --border: #2b303b;
+      --accent: #5b8cff;
+      --accent-text: #0b1020;
+      --focus: #7ea6ff;
+      --pass: #4ade80;
+      --fail: #f87171;
+      --fail-bg: #2a1718;
+      --idle: #5b6270;
+      --input-bg: #0f1115;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .page {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+
+  h1 {
+    font-size: 1.35rem;
+    font-weight: 650;
+    margin: 0 0 16px;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* Form row */
+  .form-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 240px;
+    min-width: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .field input {
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--text);
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    min-width: 0;
+  }
+
+  .field input:disabled {
+    opacity: 0.6;
+  }
+
+  /* Buttons */
+  .btn {
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  .btn.small {
+    padding: 3px 10px;
+    font-size: 0.85rem;
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Banner */
+  .banner {
+    margin-top: 16px;
+    padding: 10px 14px;
+    border: 1px solid var(--fail);
+    border-radius: 8px;
+    background: var(--fail-bg);
+    color: var(--fail);
+    overflow-wrap: anywhere;
+  }
+
+  /* Summary */
+  .summary {
+    margin: 20px 0 10px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .summary .ok { color: var(--pass); font-weight: 600; }
+  .summary .bad { color: var(--fail); font-weight: 600; }
+
+  /* Table */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    min-width: 640px;
+    border-collapse: collapse;
+  }
+
+  th {
+    text-align: left;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    background: var(--surface-alt);
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.85rem;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .name {
+    font-weight: 550;
+    overflow-wrap: anywhere;
+  }
+
+  .error {
+    margin-top: 2px;
+    font-size: 0.8rem;
+    color: var(--fail);
+    overflow-wrap: anywhere;
+  }
+
+  .badge {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border-radius: 999px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .status {
+    width: 40px;
+    text-align: center;
+  }
+
+  .run {
+    text-align: right;
+    width: 1%;
+  }
+
+  /* Status dot and spinner */
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--idle);
+  }
+
+  .spinner {
+    display: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spinner { animation-duration: 3s; }
+  }
+
+  tr[data-state="pass"] .dot { background: var(--pass); }
+  tr[data-state="fail"] .dot { background: var(--fail); }
+  tr[data-state="pass"] .actual { color: var(--pass); font-weight: 600; }
+  tr[data-state="fail"] .actual { color: var(--fail); font-weight: 600; }
+
+  tr[data-pending] .dot { display: none; }
+  tr[data-pending] .spinner { display: inline-block; }
+  tr[data-pending] td { opacity: 0.55; }
+</style>
+</head>
+<body>
+<main class="page">
+  <h1>Request harness</h1>
+
+  <form id="run-form" class="form-row">
+    <label class="field">
+      <span>Base URL</span>
+      <input id="base-url" type="url" required disabled>
+    </label>
+    <label class="field">
+      <span>API key</span>
+      <input id="api-key" type="text" autocomplete="off" spellcheck="false" disabled>
+    </label>
+    <button id="run-all" class="btn primary" type="submit" disabled>Run all</button>
+  </form>
+
+  <div id="error-banner" class="banner" role="alert" hidden></div>
+
+  <p id="summary" class="summary" aria-live="polite">Loading scenarios…</p>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Scenarios and their results</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="status"><span class="sr-only">Status</span></th>
+            <th scope="col">Scenario</th>
+            <th scope="col">Request</th>
+            <th scope="col">Expected</th>
+            <th scope="col">Actual</th>
+            <th scope="col"><span class="sr-only">Run</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const form = document.getElementById('run-form');
+  const baseUrlInput = document.getElementById('base-url');
+  const apiKeyInput = document.getElementById('api-key');
+  const runAllButton = document.getElementById('run-all');
+  const summaryEl = document.getElementById('summary');
+  const bannerEl = document.getElementById('error-banner');
+  const tbody = document.getElementById('rows');
+
+  /** One entry per scenario, in API order. */
+  let rows = [];
+  let lastDurationMs = null;
+  let busy = false;
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+    return node;
+  }
+
+  function showBanner(message) {
+    bannerEl.textContent = message;
+    bannerEl.hidden = false;
+  }
+
+  function hideBanner() {
+    bannerEl.textContent = '';
+    bannerEl.hidden = true;
+  }
+
+  /** Fetches JSON from the UI server; throws an Error with a readable message on failure. */
+  async function request(url, init) {
+    let res;
+    try {
+      res = await fetch(url, init);
+    } catch (err) {
+      throw new Error(`Cannot reach the harness server (${err.message}).`);
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error((data && data.error) || `Request failed with HTTP ${res.status}.`);
+    }
+    if (!data) {
+      throw new Error('Unexpected response from the harness server.');
+    }
+    return data;
+  }
+
+  function setBusy(on) {
+    busy = on;
+    runAllButton.disabled = on;
+    baseUrlInput.disabled = on;
+    apiKeyInput.disabled = on;
+    for (const row of rows) {
+      row.runButton.disabled = on;
+    }
+  }
+
+  function actualText(row) {
+    if (row.state === 'idle') {
+      return '—';
+    }
+    if (row.actualStatus === null || row.actualStatus === undefined) {
+      return 'no response';
+    }
+    return String(row.actualStatus);
+  }
+
+  function renderRow(row) {
+    row.tr.dataset.state = row.state;
+    row.tr.toggleAttribute('data-pending', row.pending);
+    row.tr.setAttribute('aria-busy', String(row.pending));
+    row.actualCell.textContent = actualText(row);
+    row.errorEl.textContent = row.error;
+    row.errorEl.hidden = !(row.state === 'fail' && row.error);
+  }
+
+  function buildRow(scenario) {
+    const tr = el('tr');
+
+    const statusCell = el('td', 'status');
+    statusCell.setAttribute('aria-hidden', 'true');
+    statusCell.append(el('span', 'dot'), el('span', 'spinner'));
+
+    const errorEl = el('div', 'error');
+    const nameCell = el('td');
+    nameCell.append(el('div', 'name', scenario.name), errorEl);
+
+    const requestCell = el('td');
+    requestCell.append(el('code', null, `${scenario.method} ${scenario.path}`));
+    if (scenario.repeat > 1) {
+      requestCell.append(' ', el('span', 'badge', `×${scenario.repeat}`));
+    }
+
+    const expectedCell = el('td', 'num', String(scenario.expectStatus));
+    const actualCell = el('td', 'num actual');
+
+    const runButton = el('button', 'btn small', 'Run');
+    runButton.type = 'button';
+    runButton.setAttribute('aria-label', `Run ${scenario.name}`);
+    const runCell = el('td', 'run');
+    runCell.append(runButton);
+
+    tr.append(statusCell, nameCell, requestCell, expectedCell, actualCell, runCell);
+
+    const row = {
+      scenario,
+      state: 'idle',
+      actualStatus: null,
+      error: '',
+      pending: false,
+      tr,
+      actualCell,
+      errorEl,
+      runButton,
+    };
+    runButton.addEventListener('click', () => run(scenario.name));
+    renderRow(row);
+    return row;
+  }
+
+  function setPending(row, pending) {
+    row.pending = pending;
+    renderRow(row);
+  }
+
+  function applyResult(row, result) {
+    row.state = result.passed ? 'pass' : 'fail';
+    row.actualStatus = result.actualStatus;
+    row.error = result.error || '';
+    renderRow(row);
+  }
+
+  function renderSummary() {
+    summaryEl.replaceChildren();
+    if (lastDurationMs === null) {
+      summaryEl.textContent = `${rows.length} scenarios · not run yet`;
+      return;
+    }
+    const passed = rows.filter((row) => row.state === 'pass').length;
+    const failed = rows.filter((row) => row.state === 'fail').length;
+    summaryEl.append(
+      el('span', passed > 0 ? 'ok' : null, `${passed} passed`),
+      ' · ',
+      el('span', failed > 0 ? 'bad' : null, `${failed} failed`),
+      ` · ${(lastDurationMs / 1000).toFixed(1)}s`,
+    );
+  }
+
+  /** Runs one scenario by name, or every scenario when name is null. */
+  async function run(name) {
+    if (busy) {
+      return;
+    }
+    const targets = name === null ? rows : rows.filter((row) => row.scenario.name === name);
+    const body = { baseUrl: baseUrlInput.value.trim(), apiKey: apiKeyInput.value };
+    if (name !== null) {
+      body.name = name;
+    }
+
+    hideBanner();
+    setBusy(true);
+    for (const row of targets) {
+      setPending(row, true);
+    }
+    try {
+      const data = await request('/api/run', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!Array.isArray(data.results)) {
+        throw new Error('Unexpected response from the harness server.');
+      }
+      for (const result of data.results) {
+        const row = rows.find((candidate) => candidate.scenario.name === result.name);
+        if (row) {
+          applyResult(row, result);
+        }
+      }
+      lastDurationMs = data.durationMs;
+    } catch (err) {
+      showBanner(err.message);
+    } finally {
+      for (const row of targets) {
+        setPending(row, false);
+      }
+      setBusy(false);
+      renderSummary();
+    }
+  }
+
+  async function init() {
+    try {
+      const data = await request('/api/scenarios');
+      baseUrlInput.value = data.defaults.baseUrl ?? '';
+      apiKeyInput.value = data.defaults.apiKey ?? '';
+      rows = data.scenarios.map(buildRow);
+      tbody.replaceChildren(...rows.map((row) => row.tr));
+      baseUrlInput.disabled = false;
+      apiKeyInput.disabled = false;
+      runAllButton.disabled = false;
+      renderSummary();
+    } catch (err) {
+      showBanner(err.message);
+      summaryEl.textContent = 'Scenarios could not be loaded.';
+    }
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(null);
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>

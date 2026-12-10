@@ -11,7 +11,7 @@
 
 ## 3. Page
 
-- [ ] 3.1 Create `harness/ui/index.html` (inline CSS/JS, no dependencies): base URL and API key inputs prefilled from `/api/scenarios` defaults, "Run all" button, summary bar (passed / failed / duration), scenario table with status dot, name, `METHOD path`, expected, actual, error text and a per-row run button; spinners and disabled buttons during a run; light and dark via `prefers-color-scheme`. Verify by running the UI against `make up` and checking "Run all" shows every scenario passing, a single-row run updates only that row, and `make down` then "Run all" shows connection errors.
+- [x] 3.1 Create `harness/ui/index.html` (inline CSS/JS, no dependencies): base URL and API key inputs prefilled from `/api/scenarios` defaults, "Run all" button, summary bar (passed / failed / duration), scenario table with status dot, name, `METHOD path`, expected, actual, error text and a per-row run button; spinners and disabled buttons during a run; light and dark via `prefers-color-scheme`. Verify by running the UI against `make up` and checking "Run all" shows every scenario passing, a single-row run updates only that row, and `make down` then "Run all" shows connection errors.
 
 ## 4. Entry points and docs
 
