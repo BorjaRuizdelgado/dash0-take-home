@@ -1,0 +1,16 @@
+node_modules
+dist
+coverage
+*.tsbuildinfo
+.git
+.gitignore
+.DS_Store
+.claude
+.env
+.env.*
+openspec
+Dockerfile
+.dockerignore
+docker-compose.yml
+nginx.conf
+*.log
