@@ -15,7 +15,7 @@ Each group is one PR, in order.
 - [x] 2.1 Add `otel-collector` service + `otel-collector.yaml` (OTLP in, batch, OTLP out to Dash0; `debug` exporter when no token); verify config with a `make otel-validate` target
 - [x] 2.2 Add `.env.example`, load `.env` in compose, keep `.env` gitignored; verify `git ls-files` has no token and `make up` works without `.env`
 - [ ] 2.3 Manual verification: `make up`, send a batch with `make harness`, see the trace in Dash0 and record a short note/screenshot reference in docs
-- [ ] 2.4 Document setup (token, endpoint, rotate the pasted key) in `docs/observability.md`
+- [x] 2.4 Document setup (token, endpoint, rotate the pasted key) in `docs/observability.md`
 
 ## 3. PR3: Metrics and log correlation
 

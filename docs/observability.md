@@ -17,11 +17,35 @@ The API and the worker emit OpenTelemetry traces. A single trace follows a reque
 
 Configuration uses only the standard `OTEL_*` environment variables. The service adds no settings of its own.
 
-- Telemetry is **off** unless an OTLP endpoint is set: any of `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` or `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` must be non-empty.
-- `OTEL_SDK_DISABLED=true` turns telemetry off even when an endpoint is set.
+- Telemetry is **off** unless an OTLP endpoint is set: any of `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` or `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` must be non-empty. Outside compose (`make dev`, `make worker`) nothing is set, so telemetry stays off unless you export one.
+- In compose, `api` and `worker` send OTLP gRPC to `otel-collector:4317` on the compose network by default. `OTEL_EXPORTER_OTLP_ENDPOINT` overrides that target, and `OTEL_SDK_DISABLED=true` turns telemetry off.
+- The collector reads `OTEL_COLLECTOR_CONFIG` from the environment and loads `collector/<name>` (default `local.yaml`). `local.yaml` receives OTLP and only prints telemetry (debug exporter); nothing leaves the compose network.
 - Service names are `log-api` (API) and `log-worker` (worker), set in `docker-compose.yml` through `OTEL_SERVICE_NAME`.
 - `OTEL_RESOURCE_ATTRIBUTES` carries `deployment.environment.name`, taken from `DEPLOY_ENV` (default `local`).
 - Telemetry failures are logged to stderr and never stop the service: startup and shutdown errors are swallowed, and a failed queue-depth lookup only drops `queue.depth`.
+
+## Exporting to Dash0
+
+The collector in `collector/dash0.yaml` keeps the local debug output and also exports traces and metrics to Dash0 over OTLP gRPC.
+
+1. Copy the template and create your local env file:
+
+   ```sh
+   cp .env.example .env
+   ```
+
+2. In `.env`, set `DASH0_AUTH_TOKEN` to your token and `DASH0_ENDPOINT` to the OTLP gRPC endpoint of your region, copied from Dash0 under **Settings > Endpoints**. Keep `OTEL_COLLECTOR_CONFIG=dash0.yaml`.
+3. Start the stack: `make up`.
+4. Generate traffic: `make harness`.
+5. In Dash0, find traces by service name: `log-api` and `log-worker`.
+
+Notes:
+
+- `.env` is gitignored (`.env.*` too, except `.env.example`). Never commit it or paste the token into code, commits, tickets or chat.
+- Only the collector container reads `DASH0_AUTH_TOKEN` (it is passed to that service in `docker-compose.yml`). The `api` and `worker` containers never see the token.
+- If a token has ever been shared in chat, a ticket or a commit, rotate it in Dash0 under **Settings > Auth Tokens** and update `.env`.
+- To check collector output locally, or to see why an export fails, run `docker compose logs -f otel-collector`.
+- After changing either collector config, run `make otel-validate`. It validates both `collector/local.yaml` and `collector/dash0.yaml` with the pinned collector image, using dummy values, so it does not need your token.
 
 ## Where the code lives
 
@@ -41,4 +65,4 @@ The Redis-gated tests need a Redis instance, for example `make redis`.
 
 ## Coming next
 
-Later PRs add the OpenTelemetry Collector and export to Dash0, metrics, and log correlation. Until then, nothing is exported by default: set an OTLP endpoint to send spans to a collector you run.
+Later PRs add metrics, log correlation and infrastructure metrics.
