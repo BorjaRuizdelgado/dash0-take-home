@@ -18,4 +18,8 @@ describe('loadWorkerConfig', () => {
     it.each(['-0.1', '1.5', 'often', 'NaN'])('rejects WORKER_FAILURE_RATE=%j', (raw) => {
         expect(() => loadWorkerConfig({ WORKER_FAILURE_RATE: raw })).toThrow(/WORKER_FAILURE_RATE/);
     });
+
+    it.each(['abc', '0'])('rejects WORKER_CONCURRENCY=%j', (raw) => {
+        expect(() => loadWorkerConfig({ WORKER_CONCURRENCY: raw })).toThrow(/WORKER_CONCURRENCY/);
+    });
 });

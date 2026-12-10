@@ -106,9 +106,12 @@ Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` o
 | Variable | Service | Default | Purpose |
 | --- | --- | --- | --- |
 | `REDIS_URL` | API | unset | Set it to enable queue mode and the rate limit shared across replicas. The API refuses to start if Redis is unreachable at startup. Unset, the API prints records to STDOUT and counts rate limits in memory. |
+| `MAX_QUEUE_DEPTH` | API | `10000` | Queue mode only. When the waiting depth is at or above this value, the API answers `503` with a `Retry-After` header instead of enqueueing. `0` disables the limit. |
 | `REDIS_URL` | worker | none | Required. The worker refuses to start without it. |
 | `WORKER_CONCURRENCY` | worker | `5` | Jobs processed in parallel per worker process. |
 | `WORKER_FAILURE_RATE` | worker | `0` | Share of attempts (0–1) that fail on purpose, to exercise retries. |
+
+Integers are validated at startup: `PORT` (1–65535, default `3003`), `BODY_LIMIT_BYTES` (at least 1, default `1048576`), `MAX_BATCH_SIZE` (at least 1, default `1000`), `MAX_QUEUE_DEPTH` (at least 0) and `WORKER_CONCURRENCY` (at least 1, default `5`). An unset or empty variable uses its default. Any other value, such as `abc`, `10kb`, `-1` or `1.5`, stops the process with exit code 1 and a JSON error line that names the variable and the rejected value (for example `MAX_BATCH_SIZE must be an integer of at least 1, got "abc"`).
 
 Behaviour:
 

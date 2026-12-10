@@ -21,10 +21,10 @@
 
 ## 4. Configuration validation
 
-- [ ] 4.1 Add `parseIntEnv` in `src/shared/env.ts` with unit tests (unset, empty, valid, `abc`, `10kb`, `-1`, `1.5`, below min, above max, and an error message that names the variable and its value), and verify they pass
-- [ ] 4.2 Use it for `WORKER_CONCURRENCY` (min 1, default 5) in `src/worker/config.ts`, extend `config.test.ts` with `abc` and `0`, and verify they pass
-- [ ] 4.3 Replace the import-time `config` in `src/api/config.ts` with `loadApiConfig(env)`, covering `PORT` (1–65535, default 3003), `BODY_LIMIT_BYTES` (min 1, default 1048576), `MAX_BATCH_SIZE` (min 1, default 1000), `MAX_QUEUE_DEPTH` (min 0, default 10000) and the service config file. Call it inside `main()` in `src/api/index.ts`, extend `src/api/config.test.ts`, and verify that `MAX_BATCH_SIZE=abc make start` exits 1 with a JSON error naming the variable
-- [ ] 4.4 Document the validation and the new `MAX_QUEUE_DEPTH` variable in the README's variable table
+- [x] 4.1 Add `parseIntEnv` in `src/shared/env.ts` with unit tests (unset, empty, valid, `abc`, `10kb`, `-1`, `1.5`, below min, above max, and an error message that names the variable and its value), and verify they pass
+- [x] 4.2 Use it for `WORKER_CONCURRENCY` (min 1, default 5) in `src/worker/config.ts`, extend `config.test.ts` with `abc` and `0`, and verify they pass
+- [x] 4.3 Replace the import-time `config` in `src/api/config.ts` with `loadApiConfig(env)`, covering `PORT` (1–65535, default 3003), `BODY_LIMIT_BYTES` (min 1, default 1048576), `MAX_BATCH_SIZE` (min 1, default 1000), `MAX_QUEUE_DEPTH` (min 0, default 10000) and the service config file. Call it inside `main()` in `src/api/index.ts`, extend `src/api/config.test.ts`, and verify that `MAX_BATCH_SIZE=abc make start` exits 1 with a JSON error naming the variable
+- [x] 4.4 Document the validation and the new `MAX_QUEUE_DEPTH` variable in the README's variable table
 
 ## 5. Queue-full backpressure
 

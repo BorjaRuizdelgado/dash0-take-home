@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { config } from '../src/api/config';
+import { loadApiConfig } from '../src/api/config';
 import { OVERSIZE_BODY_BYTES, scenarios } from './scenarios';
+
+const config = loadApiConfig();
 
 describe('scenario data', () => {
     it('has unique names', () => {
