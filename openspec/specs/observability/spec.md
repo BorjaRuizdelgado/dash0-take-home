@@ -18,7 +18,7 @@ A request to `POST /logs` SHALL produce a single trace that contains the API req
 - **THEN** the API span continues that trace
 
 ### Requirement: Per-entry worker span with required attributes
-The worker SHALL create one span per log entry, as a child of the trace that enqueued it, carrying the attributes `log.level`, `log.service` (from `meta.service`), `queue.depth` and `worker.retry_count`.
+The worker SHALL create one span per log entry, as a child of the trace that enqueued it, carrying the attributes `log.level`, `log.service` (from `meta.service`, or `unknown` when absent), `queue.depth`, `worker.retry_count`, `worker.concurrency` (the configured limit) and `worker.in_flight` (jobs running in this worker process when the entry starts, including itself).
 
 #### Scenario: Entry processed
 - **WHEN** the worker picks up a record with level `error` and `meta.service` `disk-monitor`
@@ -30,7 +30,11 @@ The worker SHALL create one span per log entry, as a child of the trace that enq
 
 #### Scenario: Missing service
 - **WHEN** a record has no `meta.service`
-- **THEN** the span is still created and `log.service` is omitted
+- **THEN** the span is still created with `log.service=unknown`
+
+#### Scenario: Concurrent entries
+- **WHEN** two entries are being processed at once by a worker with concurrency 5
+- **THEN** the second span has `worker.concurrency=5` and `worker.in_flight=2`
 
 ### Requirement: Processing failures are recorded on the span
 When processing an entry fails, the worker SHALL set the span status to error and record the exception on it; each retry attempt SHALL have its own span.
@@ -51,7 +55,7 @@ Both services SHALL be configured via standard `OTEL_*` variables, identify them
 - **THEN** ingestion responses and worker processing are unaffected
 
 ### Requirement: Service metrics
-The system SHALL emit metrics for records accepted, queue depth, and job duration and failures, in addition to HTTP and runtime metrics.
+The system SHALL emit metrics for records accepted, queue depth, jobs processed, jobs in flight, and job duration and failures, in addition to HTTP and runtime metrics.
 
 #### Scenario: Batch accepted
 - **WHEN** an API replica accepts a batch of N records
@@ -60,6 +64,10 @@ The system SHALL emit metrics for records accepted, queue depth, and job duratio
 #### Scenario: Job fails
 - **WHEN** a worker job throws
 - **THEN** the failed-jobs counter increases
+
+#### Scenario: Job succeeds
+- **WHEN** a worker job completes
+- **THEN** the processed-jobs counter increases and the in-flight counter returns to its previous value
 
 ### Requirement: Log correlation
 Application log lines written while a span is active SHALL include `trace_id` and `span_id`.
