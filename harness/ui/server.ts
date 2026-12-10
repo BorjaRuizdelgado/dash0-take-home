@@ -3,108 +3,23 @@ import http from 'node:http';
 import path from 'node:path';
 import { DEFAULT_API_KEY, DEFAULT_BASE_URL, runScenarios, selectScenarios, summarize } from '../run';
 import { scenarios, type Scenario } from '../scenarios';
+import { errorMessage, HttpError, readJsonBody, sendError, sendJson } from './http';
+import { createLoop, type LoopController, type RunReport } from './loop';
 import { describeRequest } from './requestPreview';
+import { validateLoopRequest, validateRunRequest } from './validate';
 
-const MAX_BODY_BYTES = 64 * 1024;
 const INDEX_PATH = path.join(__dirname, 'index.html');
+const KEEP_SENDING_ON = 'Keep sending is on (or finishing its last run); stop it before running manually.';
+const RUN_IN_PROGRESS = 'A run is already in progress; try again when it finishes.';
 
-/** An error with a status code; its message is sent back to the browser. */
-class HttpError extends Error {
-    constructor(
-        public readonly status: number,
-        message: string,
-        public readonly extra: Record<string, unknown> = {},
-    ) {
-        super(message);
-    }
+interface Context {
+    env: NodeJS.ProcessEnv;
+    loop: LoopController;
+    /** Manual runs in flight, so a manual run and the loop never overlap and trip the rate limit. */
+    manual: { active: number };
 }
 
-interface RunRequest {
-    baseUrl: string;
-    apiKey?: string;
-    name?: string;
-}
-
-type Handler = (req: http.IncomingMessage, res: http.ServerResponse, env: NodeJS.ProcessEnv) => Promise<void> | void;
-
-function errorMessage(err: unknown): string {
-    return err instanceof Error ? err.message : String(err);
-}
-
-function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
-    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify(body));
-}
-
-function sendError(res: http.ServerResponse, err: unknown): void {
-    if (res.headersSent) {
-        res.end();
-    } else if (err instanceof HttpError) {
-        sendJson(res, err.status, { error: err.message, ...err.extra });
-    } else {
-        sendJson(res, 500, { error: errorMessage(err) });
-    }
-}
-
-function readBody(req: http.IncomingMessage): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const chunks: Buffer[] = [];
-        let size = 0;
-        // Past the cap, keep draining without buffering so the 413 is not sent mid-upload.
-        req.on('data', (chunk: Buffer) => {
-            size += chunk.length;
-            if (size <= MAX_BODY_BYTES) {
-                chunks.push(chunk);
-            }
-        });
-        req.on('end', () =>
-            size > MAX_BODY_BYTES
-                ? reject(new HttpError(413, `Request body exceeds ${MAX_BODY_BYTES} bytes`))
-                : resolve(Buffer.concat(chunks).toString('utf8')),
-        );
-        req.on('error', reject);
-    });
-}
-
-async function readJsonBody(req: http.IncomingMessage): Promise<unknown> {
-    const text = await readBody(req);
-    try {
-        return JSON.parse(text);
-    } catch {
-        throw new HttpError(400, 'Request body is not valid JSON');
-    }
-}
-
-function isHttpUrl(value: unknown): value is string {
-    if (typeof value !== 'string') {
-        return false;
-    }
-    try {
-        const { protocol } = new URL(value);
-        return protocol === 'http:' || protocol === 'https:';
-    } catch {
-        return false;
-    }
-}
-
-function isOptionalString(value: unknown): value is string | undefined {
-    return value === undefined || typeof value === 'string';
-}
-
-/** Checks the body of POST /api/run and returns it typed. */
-function validateRunRequest(body: unknown): RunRequest {
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-        throw new HttpError(400, 'Request body must be a JSON object');
-    }
-    const { baseUrl, apiKey, name } = body as Record<string, unknown>;
-    if (!isHttpUrl(baseUrl)) {
-        throw new HttpError(400, 'baseUrl must be an http or https URL');
-    }
-    if (!isOptionalString(apiKey) || !isOptionalString(name)) {
-        throw new HttpError(400, 'apiKey and name must be strings when present');
-    }
-    return { baseUrl, apiKey, name };
-}
+type Handler = (req: http.IncomingMessage, res: http.ServerResponse, ctx: Context) => Promise<void> | void;
 
 function sendScenarios(res: http.ServerResponse, env: NodeJS.ProcessEnv): void {
     sendJson(res, 200, {
@@ -121,12 +36,36 @@ function selectOrReject(name: string | undefined): Scenario[] {
     }
 }
 
-async function runAndSend(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    const input = validateRunRequest(await readJsonBody(req));
-    const selected = selectOrReject(input.name);
-    const startedAt = Date.now();
-    const results = await runScenarios(input.baseUrl, selected, { apiKey: input.apiKey || undefined });
-    sendJson(res, 200, { results, summary: summarize(results), durationMs: Date.now() - startedAt });
+/** Runs the selected scenarios once and times the whole run. Shared by POST /api/run and the loop. */
+async function runSuite(baseUrl: string, apiKey: string | undefined, selected: Scenario[]): Promise<RunReport> {
+    const started = Date.now();
+    const results = await runScenarios(baseUrl, selected, { apiKey: apiKey || undefined });
+    return { results, summary: summarize(results), durationMs: Date.now() - started };
+}
+
+async function runAndSend(req: http.IncomingMessage, res: http.ServerResponse, ctx: Context): Promise<void> {
+    if (ctx.loop.isBusy() || ctx.manual.active > 0) {
+        sendJson(res, 409, { error: ctx.loop.isBusy() ? KEEP_SENDING_ON : RUN_IN_PROGRESS });
+        return;
+    }
+    ctx.manual.active += 1;
+    try {
+        const input = validateRunRequest(await readJsonBody(req));
+        const selected = selectOrReject(input.name);
+        sendJson(res, 200, await runSuite(input.baseUrl, input.apiKey, selected));
+    } finally {
+        ctx.manual.active -= 1;
+    }
+}
+
+async function startLoopAndSend(req: http.IncomingMessage, res: http.ServerResponse, ctx: Context): Promise<void> {
+    const input = validateLoopRequest(await readJsonBody(req));
+    if (ctx.manual.active > 0) {
+        sendJson(res, 409, { error: RUN_IN_PROGRESS });
+        return;
+    }
+    ctx.loop.start({ baseUrl: input.baseUrl, apiKey: input.apiKey, intervalMs: input.intervalMs });
+    sendJson(res, 200, ctx.loop.status());
 }
 
 async function serveIndex(res: http.ServerResponse): Promise<void> {
@@ -141,24 +80,37 @@ async function serveIndex(res: http.ServerResponse): Promise<void> {
 
 const routes = new Map<string, Handler>([
     ['GET /', (_req, res) => serveIndex(res)],
-    ['GET /api/scenarios', (_req, res, env) => sendScenarios(res, env)],
-    ['POST /api/run', (req, res) => runAndSend(req, res)],
+    ['GET /api/scenarios', (_req, res, ctx) => sendScenarios(res, ctx.env)],
+    ['POST /api/run', (req, res, ctx) => runAndSend(req, res, ctx)],
+    ['GET /api/loop', (_req, res, ctx) => sendJson(res, 200, ctx.loop.status())],
+    ['POST /api/loop/start', (req, res, ctx) => startLoopAndSend(req, res, ctx)],
+    [
+        'POST /api/loop/stop',
+        (_req, res, ctx) => {
+            ctx.loop.stop();
+            sendJson(res, 200, ctx.loop.status());
+        },
+    ],
 ]);
 
-async function dispatch(req: http.IncomingMessage, res: http.ServerResponse, env: NodeJS.ProcessEnv): Promise<void> {
+async function dispatch(req: http.IncomingMessage, res: http.ServerResponse, ctx: Context): Promise<void> {
     const { pathname } = new URL(req.url ?? '/', 'http://127.0.0.1');
     const handler = routes.get(`${req.method} ${pathname}`);
     if (handler === undefined) {
         sendJson(res, 404, { error: 'Not found' });
         return;
     }
-    await handler(req, res, env);
+    await handler(req, res, ctx);
 }
 
 export function createHarnessUiServer(env: NodeJS.ProcessEnv = process.env): http.Server {
-    return http.createServer((req, res) => {
-        dispatch(req, res, env).catch((err: unknown) => sendError(res, err));
+    const loop = createLoop({ runOnce: ({ baseUrl, apiKey }) => runSuite(baseUrl, apiKey, scenarios) });
+    const ctx: Context = { env, loop, manual: { active: 0 } };
+    const server = http.createServer((req, res) => {
+        dispatch(req, res, ctx).catch((err: unknown) => sendError(res, err));
     });
+    server.on('close', () => loop.stop());
+    return server;
 }
 
 if (require.main === module) {
