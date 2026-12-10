@@ -9,6 +9,7 @@ All day-to-day work goes through the Makefile. Run `make help` to list the targe
 ```sh
 make install      # install dependencies (frozen lockfile)
 make check        # lint + typecheck + tests
+make test-integration # tests against a throwaway Redis in Docker on localhost:6390 (no skipped files)
 make dev          # run on the host in watch mode (http://localhost:3003)
 make up           # build and start api, worker, redis, otel-collector + nginx (telemetry in docs/observability.md)
 make scale N=3    # run three api replicas behind nginx and three workers (W=<n> sets workers)
@@ -134,4 +135,4 @@ REDIS_URL=redis://localhost:6379 make dev  # API enqueues instead of printing
 make worker                              # worker on the host
 ```
 
-The queue integration tests (`src/worker/queue.integration.test.ts`) run only when `REDIS_URL` is set and are skipped otherwise.
+The Redis integration tests (`*.integration.test.ts`) run only when `REDIS_URL` is set and are skipped otherwise, so `make test` and `make check` skip them. `make test-integration` starts its own Redis container (`log-service-redis-test` on localhost:6390, separate from `make redis`), runs the whole suite against it, and removes the container when it exits.
