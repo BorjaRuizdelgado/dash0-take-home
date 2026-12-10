@@ -1,9 +1,40 @@
 services:
   api:
     build: .
+    # Shared with worker so both services run the same built image.
+    image: dash0-log-service
     # No container_name and no host port: replicas can be scaled freely.
     expose:
       - "3003"
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build: .
+    # Same image as api; only the command differs.
+    image: dash0-log-service
+    # No container_name and no ports: scale with `docker compose up --scale worker=N`.
+    command: ["node", "dist/worker.js"]
+    environment:
+      REDIS_URL: redis://redis:6379
+      WORKER_CONCURRENCY: "5"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Queue backend for api and worker. Internal only, no host port.
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
     restart: unless-stopped
 
   nginx:

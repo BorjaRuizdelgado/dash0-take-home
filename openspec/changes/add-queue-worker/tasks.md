@@ -18,7 +18,7 @@ Each numbered group is one PR, merged in order. Every PR must leave `make check`
 
 ## 3. PR – Compose, Makefile and docs
 
-- [ ] 3.1 `docker-compose.yml`: `redis:7-alpine` (skip if already added by the rate-limit change), `REDIS_URL` on `api`, `worker` service (same image, `CMD ["node","dist/worker.js"]`, `scale`-able)
+- [x] 3.1 `docker-compose.yml`: `redis:7-alpine` (skip if already added by the rate-limit change), `REDIS_URL` on `api`, `worker` service (same image, `CMD ["node","dist/worker.js"]`, `scale`-able)
 - [ ] 3.2 Makefile: `worker` target (host), `redis` helper for local runs, `logs` still works; `make help` updated
 - [ ] 3.3 Verify: `make up`, post a batch (or `make harness`), watch worker output with delays; `docker compose stop redis` → `503`; kill worker mid-batch and confirm records are still processed
 - [ ] 3.4 README: short "Queue and worker" section (architecture in 3 lines, env vars, retry/concurrency/delay); `docs/known-issues.md`: at-least-once, Redis SPOF, no tracing yet
