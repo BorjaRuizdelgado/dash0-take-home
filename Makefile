@@ -3,6 +3,7 @@
 
 PNPM ?= pnpm
 N ?= 3
+W ?= $(N)
 SCENARIO ?=
 REDIS_URL ?= redis://localhost:6379
 
@@ -38,8 +39,8 @@ up: ## Build and start api + nginx in the background (http://localhost:8080)
 down: ## Stop and remove the compose stack
 	docker compose down
 
-scale: ## Run N api replicas behind nginx (default N=3, e.g. make scale N=5)
-	docker compose up -d --scale api=$(N)
+scale: ## Run N api and W worker replicas (default N=3, W=N, e.g. make scale N=5 W=2)
+	docker compose up -d --scale api=$(N) --scale worker=$(W)
 
 logs: ## Follow compose logs (Ctrl-C to stop)
 	docker compose logs -f

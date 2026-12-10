@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import { createMemoryKeyStore } from '../auth/keyStore';
 import type { LogRecord } from '../logs/schema';
@@ -39,9 +39,9 @@ function post(app: ReturnType<typeof createApp>, key: string) {
     return request(app).post('/logs/json').set('Authorization', `Bearer ${key}`).send(BATCH);
 }
 
-function sleep(ms: number) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-}
+afterEach(() => {
+    vi.useRealTimers();
+});
 
 describe('per-key rate limit on /logs', () => {
     it('returns 429 with Retry-After and a JSON error once the limit is exceeded', async () => {
@@ -82,13 +82,15 @@ describe('per-key rate limit on /logs', () => {
     });
 
     it('accepts requests again after the window elapses', async () => {
-        const { app } = setup(2, 100);
+        // Only Date is faked (timers stay real so supertest keeps working), which makes the window deterministic.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const { app } = setup(2, 1000);
 
         await post(app, 'key-a');
         await post(app, 'key-a');
         expect((await post(app, 'key-a')).status).toBe(429);
 
-        await sleep(150);
+        vi.setSystemTime(Date.now() + 1001);
 
         expect((await post(app, 'key-a')).status).toBe(202);
     });
