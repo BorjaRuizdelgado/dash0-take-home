@@ -36,12 +36,14 @@ Custom instruments are defined in `src/shared/metrics.ts`, under the meter `log-
 | `queue.depth` | observable gauge | `{job}` | API, each replica | none | Jobs waiting in the log queue |
 | `job.duration` | histogram | `s` | worker, per attempt | `log.level` | Wall time to process one job |
 | `jobs.failed` | counter | `{job}` | worker, per failed attempt | `log.level` | Job attempts that failed |
+| `records.failed` | counter | `{record}` | worker, per record whose last allowed attempt fails | `log.level` | Log records that failed their last allowed attempt (retries exhausted) |
 | `jobs.processed` | counter | `{job}` | worker, per successful attempt | `log.level` | Job attempts that completed |
 | `jobs.in_flight` | up-down counter | `{job}` | worker | none | Jobs currently being processed (sum across workers) |
 
 Notes:
 
 - Each API replica reports the global waiting count for `queue.depth`, not its own share. Aggregate it with `max`, not `sum`, or the depth is multiplied by the replica count.
+- `jobs.*` count attempts and `records.*` count entries. A record that fails all 4 attempts adds 4 to `jobs.failed` and 1 to `records.failed`, so report "entries failed" from `records.failed`.
 - HTTP server and ioredis metrics and spans come from the targeted instrumentations, not from this code.
 - Metrics are exported every 60 seconds by default. `OTEL_METRIC_EXPORT_INTERVAL` (milliseconds) overrides the interval.
 
