@@ -11,6 +11,9 @@ import { buildInstrumentations } from '../shared/telemetry';
 
 // Companion to tracing.integration.test.ts: the same trace checks for a 50-record batch, run with the API's
 // instrumentation list. Kept in its own file to stay under the max-lines limit.
+// The ioredis instrumentation does not patch ioredis inside vitest (it is loaded before the SDK starts), so the
+// "no ioredis spans" check here guards against regressions in the API's list only. The per-service split itself was
+// checked against the compose stack's collector output (API: 0 ioredis spans per batch, worker: still recorded).
 const TEST_TIMEOUT_MS = 15_000;
 const BATCH_SIZE = 50;
 const API_SPAN_NAME = 'api request';
