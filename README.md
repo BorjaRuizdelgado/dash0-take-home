@@ -1,6 +1,6 @@
 # Log ingestion service
 
-HTTP service that ingests batches of structured logs. The exercise statement is in [docs/statement.md](docs/statement.md); known issues are in [docs/known-issues.md](docs/known-issues.md).
+HTTP service that ingests batches of structured logs. The exercise statement is in [docs/statement.md](docs/statement.md); known issues are in [docs/known-issues.md](docs/known-issues.md), and tracing and telemetry configuration is in [docs/observability.md](docs/observability.md).
 
 ## Quick start
 
