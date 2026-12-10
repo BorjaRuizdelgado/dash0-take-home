@@ -6,7 +6,7 @@ import type { LogSink } from '../logs/sink';
 
 const AUTH = 'Bearer dev-key-change-me';
 const keyStore = createMemoryKeyStore([{ id: 'demo', key: 'dev-key-change-me' }]);
-const sink: LogSink = { push: () => undefined };
+const sink: LogSink = { push: async () => undefined };
 
 function setup(bodyLimit = 1024 * 1024) {
     return createApp(sink, { bodyLimit, maxBatchSize: 1000, keyStore, rateLimit: { limit: 1000, windowMs: 1000 } });

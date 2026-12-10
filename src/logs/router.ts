@@ -20,13 +20,18 @@ export function createLogsRouter(sink: LogSink, maxBatchSize: number): Router {
     const router = Router();
     const batchSchema = createBatchSchema(maxBatchSize);
 
-    router.post('/json', (req, res) => {
+    router.post('/json', async (req, res, next) => {
         const parsed = batchSchema.safeParse(req.body);
         if (!parsed.success) {
             res.status(400).json({ error: 'Invalid log batch', details: toDetails(parsed.error.issues) });
             return;
         }
-        sink.push(parsed.data);
+        try {
+            await sink.push(parsed.data);
+        } catch (err) {
+            next(err);
+            return;
+        }
         res.status(202).json({ accepted: parsed.data.length });
     });
 

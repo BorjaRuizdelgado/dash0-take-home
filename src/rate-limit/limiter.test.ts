@@ -14,7 +14,11 @@ const LONG_WINDOW_MS = 60_000;
 
 function fakeSink() {
     const pushed: LogRecord[][] = [];
-    const sink: LogSink = { push: (records) => pushed.push(records) };
+    const sink: LogSink = {
+        push: async (records) => {
+            pushed.push(records);
+        },
+    };
     return { sink, pushed };
 }
 
