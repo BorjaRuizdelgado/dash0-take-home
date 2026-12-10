@@ -9,10 +9,22 @@ The API and the worker emit OpenTelemetry traces. A single trace follows a reque
 - **HTTP, Express and ioredis spans** from the targeted OpenTelemetry instrumentations (not the full auto-instrumentation bundle).
 - **`log.process` span** per record in the worker, with attributes:
   - `log.level` (always set)
-  - `log.service` (only when the record has `meta.service`)
+  - `log.service` (`meta.service`, or `unknown` when the record has none)
   - `queue.depth` (waiting jobs at processing time; omitted if the lookup fails)
   - `worker.retry_count` (the job's attempt number, starting at 0)
+  - `worker.concurrency` (the worker's configured limit, `WORKER_CONCURRENCY`)
+  - `worker.in_flight` (jobs running in this worker process when this one started, itself included; at most `worker.concurrency`)
 - **Failures** are recorded on the `log.process` span as an exception event and an error status, then the job is retried or failed as before.
+- **HTTP routes on rejections.** Auth (`401`) and rate-limit (`429`) rejections happen in middleware mounted on `/logs`, before the `/json` handler, so their HTTP spans carry the route `/logs`, not `/logs/json`. Count rejections by status code, not by route.
+
+## Triggering failures
+
+No job fails in normal traffic, so retries and error spans need a trigger:
+
+- **Per record:** `"meta": { "simulateFailure": true }` makes every attempt for that record fail with `SimulatedFailureError`. The record is retried and ends in BullMQ's failed set after 3 attempts. `make harness` sends one such record (scenario `simulated failure`).
+- **Random share:** `WORKER_FAILURE_RATE` (0 to 1, default `0`) fails that share of attempts, so most records still succeed on a retry. For example `WORKER_FAILURE_RATE=0.3 make up`. The worker refuses to start if the value is not a number in that range.
+
+A simulated failure happens after the processing delay and before the record is written, so a failed attempt prints nothing to STDOUT.
 
 ## Metrics
 
@@ -24,6 +36,8 @@ Custom instruments are defined in `src/shared/metrics.ts`, under the meter `log-
 | `queue.depth` | observable gauge | `{job}` | API, each replica | none | Jobs waiting in the log queue |
 | `job.duration` | histogram | `s` | worker, per attempt | `log.level` | Wall time to process one job |
 | `jobs.failed` | counter | `{job}` | worker, per failed attempt | `log.level` | Job attempts that failed |
+| `jobs.processed` | counter | `{job}` | worker, per successful attempt | `log.level` | Job attempts that completed |
+| `jobs.in_flight` | up-down counter | `{job}` | worker | none | Jobs currently being processed (sum across workers) |
 
 Notes:
 
@@ -119,6 +133,6 @@ None of this is implemented in this repository.
 Checked on 2026-12-10 with `make scale N=3 W=2` and `make harness`, exporting through `collector/dash0.yaml`:
 
 - **Services:** `log-api`, `log-worker` and `redis` (inferred dependency) appear in the service catalog.
-- **Traces:** a single trace starts at `POST /logs/json` (`log-api`) and contains the Express middleware spans, the BullMQ `addBulk` producer span, and the worker's `process` and `log.process` spans (`log-worker`). `log.process` carries `log.level`, `queue.depth` and `worker.retry_count`; `log.service` is absent for records without `meta.service`, as intended.
-- **App metrics:** `records.accepted` and `queue.depth` (one series per API replica), `job.duration` (per worker and `log.level`), and `http.server.request.duration`. `jobs.failed` only appears after a job fails.
+- **Traces:** a single trace starts at `POST /logs/json` (`log-api`) and contains the Express middleware spans, the BullMQ `addBulk` producer span, and the worker's `process` and `log.process` spans (`log-worker`). `log.process` carries `log.level`, `queue.depth` and `worker.retry_count`; `log.service` was absent for records without `meta.service` (it now defaults to `unknown`, and `worker.concurrency` and `worker.in_flight` were added after this check).
+- **App metrics:** `records.accepted` and `queue.depth` (one series per API replica), `job.duration` (per worker and `log.level`), and `http.server.request.duration`. `jobs.failed` only appears after a job fails (use the `simulated failure` harness scenario or `WORKER_FAILURE_RATE`).
 - **Infra metrics:** `container.*` from `docker_stats` and `redis.*` from the Redis receiver.

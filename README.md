@@ -107,11 +107,13 @@ Requests are authenticated with `API_KEY` unless a scenario sets `auth: false` o
 | `REDIS_URL` | API | unset | Set it to enable queue mode. Unset, the API prints records to STDOUT. |
 | `REDIS_URL` | worker | none | Required. The worker refuses to start without it. |
 | `WORKER_CONCURRENCY` | worker | `5` | Jobs processed in parallel per worker process. |
+| `WORKER_FAILURE_RATE` | worker | `0` | Share of attempts (0–1) that fail on purpose, to exercise retries. |
 
 Behaviour:
 
 - Up to 3 attempts per record, with a fixed 1 s backoff between attempts.
 - Failed jobs are kept (last 1000) in BullMQ's failed set.
+- To see failures and retries, send a record with `"meta": {"simulateFailure": true}` (it fails every attempt) or set `WORKER_FAILURE_RATE` (see [docs/observability.md](docs/observability.md#triggering-failures)).
 - Concurrency is 5 per worker by default.
 - The worker shuts down gracefully on `SIGTERM`.
 - A killed worker's in-flight jobs are picked up again after BullMQ's stalled-job check (about 30 s).
