@@ -6,3 +6,12 @@ export class QueueUnavailableError extends Error {
         this.name = 'QueueUnavailableError';
     }
 }
+
+export class QueueFullError extends Error {
+    readonly status = 503;
+
+    constructor(message: string) {
+        super(message);
+        this.name = 'QueueFullError';
+    }
+}

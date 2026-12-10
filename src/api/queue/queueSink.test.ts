@@ -1,13 +1,13 @@
-import type { Queue } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
 import type { LogRecord } from '../../shared/logRecord';
-import { QueueUnavailableError } from './errors';
+import { QueueFullError, QueueUnavailableError } from './errors';
 import { JOB_OPTIONS } from '../../shared/queue';
-import { createQueueSink } from './queueSink';
+import { createQueueSink, type QueueSinkQueue } from './queueSink';
 
-function stubQueue() {
+function stubQueue(waiting = 0) {
     const addBulk = vi.fn();
-    return { queue: { addBulk } as unknown as Pick<Queue<LogRecord>, 'addBulk'>, addBulk };
+    const getWaitingCount = vi.fn().mockResolvedValue(waiting);
+    return { queue: { addBulk, getWaitingCount } as unknown as QueueSinkQueue, addBulk, getWaitingCount };
 }
 
 const records: LogRecord[] = [
@@ -26,7 +26,7 @@ describe('createQueueSink', () => {
     it('enqueues one job per record in a single addBulk call', async () => {
         const { queue, addBulk } = stubQueue();
         addBulk.mockResolvedValue([]);
-        const sink = createQueueSink(queue);
+        const sink = createQueueSink(queue, { maxDepth: 0 });
 
         await sink.push(records);
 
@@ -42,7 +42,7 @@ describe('createQueueSink', () => {
 
     it('does not call addBulk for an empty batch', async () => {
         const { queue, addBulk } = stubQueue();
-        const sink = createQueueSink(queue);
+        const sink = createQueueSink(queue, { maxDepth: 0 });
 
         await sink.push([]);
 
@@ -53,11 +53,68 @@ describe('createQueueSink', () => {
         const { queue, addBulk } = stubQueue();
         const original = new Error('redis down');
         addBulk.mockRejectedValue(original);
-        const sink = createQueueSink(queue);
+        const sink = createQueueSink(queue, { maxDepth: 0 });
 
         const err = await sink.push(records).catch((e: unknown) => e);
 
         expect(err).toBeInstanceOf(QueueUnavailableError);
         expect((err as QueueUnavailableError).cause).toBe(original);
+    });
+});
+
+describe('createQueueSink backpressure', () => {
+    it('enqueues when the waiting depth is below the limit', async () => {
+        const { queue, addBulk, getWaitingCount } = stubQueue(4);
+        addBulk.mockResolvedValue([]);
+        const sink = createQueueSink(queue, { maxDepth: 5 });
+
+        await sink.push(records);
+
+        expect(getWaitingCount).toHaveBeenCalledTimes(1);
+        expect(addBulk).toHaveBeenCalledTimes(1);
+    });
+
+    it('throws QueueFullError at the limit without calling addBulk', async () => {
+        const { queue, addBulk } = stubQueue(5);
+        const sink = createQueueSink(queue, { maxDepth: 5 });
+
+        const err = await sink.push(records).catch((e: unknown) => e);
+
+        expect(err).toBeInstanceOf(QueueFullError);
+        expect(addBulk).not.toHaveBeenCalled();
+    });
+
+    it('throws QueueFullError above the limit without calling addBulk', async () => {
+        const { queue, addBulk } = stubQueue(50);
+        const sink = createQueueSink(queue, { maxDepth: 5 });
+
+        const err = await sink.push(records).catch((e: unknown) => e);
+
+        expect(err).toBeInstanceOf(QueueFullError);
+        expect(addBulk).not.toHaveBeenCalled();
+    });
+
+    it('skips the depth check entirely when maxDepth is 0', async () => {
+        const { queue, addBulk, getWaitingCount } = stubQueue(1_000_000);
+        addBulk.mockResolvedValue([]);
+        const sink = createQueueSink(queue, { maxDepth: 0 });
+
+        await sink.push(records);
+
+        expect(getWaitingCount).not.toHaveBeenCalled();
+        expect(addBulk).toHaveBeenCalledTimes(1);
+    });
+
+    it('turns a failed depth count into QueueUnavailableError without calling addBulk', async () => {
+        const { queue, addBulk, getWaitingCount } = stubQueue();
+        const original = new Error('timed out');
+        getWaitingCount.mockRejectedValue(original);
+        const sink = createQueueSink(queue, { maxDepth: 5 });
+
+        const err = await sink.push(records).catch((e: unknown) => e);
+
+        expect(err).toBeInstanceOf(QueueUnavailableError);
+        expect((err as QueueUnavailableError).cause).toBe(original);
+        expect(addBulk).not.toHaveBeenCalled();
     });
 });

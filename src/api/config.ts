@@ -81,7 +81,6 @@ export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
         port: parseIntEnv(env, 'PORT', { default: 3003, min: 1, max: 65535 }),
         bodyLimit: parseIntEnv(env, 'BODY_LIMIT_BYTES', { default: 1048576, min: 1 }),
         maxBatchSize: parseIntEnv(env, 'MAX_BATCH_SIZE', { default: 1000, min: 1 }),
-        // Not enforced yet: queue-full backpressure reads this value.
         maxQueueDepth: parseIntEnv(env, 'MAX_QUEUE_DEPTH', { default: 10000, min: 0 }),
         redisUrl: env.REDIS_URL || undefined,
         rateLimit: service.rateLimit,
