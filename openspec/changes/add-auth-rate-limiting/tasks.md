@@ -14,8 +14,8 @@ Each numbered group is one PR, merged in order. Every PR must leave `make check`
 
 - [x] 2.1 Add `express-rate-limit`; add `src/rate-limit/limiter.ts` (key = `apiKeyId`, config-driven, JSON 429 + `Retry-After`) and wire after auth
 - [x] 2.2 Tests: over limit → 429 with `Retry-After`, independent keys, 401 flood never 429, window reset, custom limit
-- [ ] 2.3 Switch `nginx.conf` to an `upstream` with `hash $http_authorization consistent` and `server api:3003 resolve`; verify `make up`, `make scale N=3` (replicas picked up, a key sticks to one replica via container logs, burst limited at 10/s total)
-- [ ] 2.4 If 2.3 is not feasible, revert nginx and document the N× caveat in `docs/known-issues.md`
+- [ ] 2.3 (attempted; NOT feasible: `hash` + `server ... resolve` does not stick on nginx 1.27.5, nginx change reverted, see 2.4) Switch `nginx.conf` to an `upstream` with `hash $http_authorization consistent` and `server api:3003 resolve`; verify `make up`, `make scale N=3` (replicas picked up, a key sticks to one replica via container logs, burst limited at 10/s total)
+- [x] 2.4 If 2.3 is not feasible, revert nginx and document the N× caveat in `docs/known-issues.md`
 
 ## 3. PR 8 – Harness, Makefile and docs
 
