@@ -4,7 +4,7 @@ Each group is one PR, in order.
 
 ## 1. PR1: SDK bootstrap + traces through the queue
 
-- [ ] 1.1 Add OTel deps and `bullmq-otel`; verify `pnpm install --frozen-lockfile` and `make typecheck` pass and bullmq 6 is compatible
+- [x] 1.1 Add OTel deps and `bullmq-otel`; verify `pnpm install --frozen-lockfile` and `make typecheck` pass and bullmq 6 is compatible
 - [ ] 1.2 Add `src/shared/telemetry.ts` (NodeSDK, env-only config, disabled when no endpoint/`OTEL_SDK_DISABLED`); import first in api and worker; unit test that disabled mode is a no-op
 - [ ] 1.3 Wire `BullMQOtel` into Queue and Worker; test (in-memory exporter) that API span, enqueue span and worker span share one trace id, and that an incoming `traceparent` is continued
 - [ ] 1.4 Add a per-entry worker span (child of the enqueue context) with `log.level`, `log.service`, `queue.depth`, `worker.retry_count`; on failure set error status and `recordException`; processor tests assert attributes, missing `meta.service`, retry count on attempt 2, and exception event on failure

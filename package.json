@@ -14,7 +14,15 @@
     "harness": "tsx harness/run.ts"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-metrics-otlp-grpc": "^0.302.0",
+    "@opentelemetry/exporter-trace-otlp-grpc": "^0.302.0",
+    "@opentelemetry/instrumentation-express": "^0.74.1",
+    "@opentelemetry/instrumentation-http": "^0.302.0",
+    "@opentelemetry/instrumentation-ioredis": "^0.74.1",
+    "@opentelemetry/sdk-node": "^0.302.0",
     "bullmq": "^6.7.13",
+    "bullmq-otel": "^2.0.1",
     "express": "^4.19.2",
     "express-rate-limit": "^8.7.5",
     "ioredis": "^6.1.1",
@@ -23,6 +31,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9",
+    "@opentelemetry/sdk-metrics": "^3.1.2",
+    "@opentelemetry/sdk-trace": "^3.1.2",
     "@types/express": "^4.17.21",
     "@types/node": "^20.0.0",
     "@types/supertest": "^7.2.1",
