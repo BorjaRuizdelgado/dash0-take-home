@@ -43,5 +43,5 @@ scale: ## Run N api replicas behind nginx (default N=3, e.g. make scale N=5)
 logs: ## Follow compose logs (Ctrl-C to stop)
 	docker compose logs -f
 
-harness: ## Run the request harness against BASE_URL (default http://localhost:8080; SCENARIO=<name> runs one)
+harness: ## Run the request harness (BASE_URL, API_KEY, SCENARIO=<name>; defaults localhost:8080 and the dev key)
 	$(PNPM) harness "$(SCENARIO)"
