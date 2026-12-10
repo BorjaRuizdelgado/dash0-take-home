@@ -1,5 +1,5 @@
 # Single entry point for the log ingestion service. Run `make` or `make help` to list targets.
-# Override the package manager if needed, e.g. `make check PNPM="corepack pnpm@9"`.
+# The pnpm version is pinned by packageManager in package.json; run `corepack enable` so `pnpm` uses it.
 
 PNPM ?= pnpm
 N ?= 3

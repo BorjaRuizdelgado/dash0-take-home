@@ -2,9 +2,9 @@
 
 ## 1. Housekeeping
 
-- [ ] 1.1 Confirm `supertest` is imported only from `*.test.ts` files (`grep -rln supertest src harness`), move it to `devDependencies`, update the lockfile, and verify `make check` passes
-- [ ] 1.2 Add `"packageManager": "pnpm@<latest 9.x from npm view pnpm@9 version>"` to `package.json`, change both `corepack prepare pnpm@9 --activate` lines in the Dockerfile to `corepack install`, and verify `corepack pnpm --version` prints 9.x and `docker compose build` succeeds
-- [ ] 1.3 Remove the "pnpm version" entry from `docs/known-issues.md` and the `PNPM="corepack pnpm@9"` hint from the Makefile comment, and verify that `make install` with Corepack enabled uses pnpm 9 and leaves the lockfile unchanged
+- [x] 1.1 Confirm `supertest` is imported only from `*.test.ts` files (`grep -rln supertest src harness`), move it to `devDependencies`, update the lockfile, and verify `make check` passes
+- [x] 1.2 Add `"packageManager": "pnpm@<latest 9.x from npm view pnpm@9 version>"` to `package.json`, change both `corepack prepare pnpm@9 --activate` lines in the Dockerfile to `corepack install`, and verify `corepack pnpm --version` prints 9.x and `docker compose build` succeeds
+- [x] 1.3 Remove the "pnpm version" entry from `docs/known-issues.md` and the `PNPM="corepack pnpm@9"` hint from the Makefile comment, and verify that `make install` with Corepack enabled uses pnpm 9 and leaves the lockfile unchanged
 
 ## 2. Integration test target
 
