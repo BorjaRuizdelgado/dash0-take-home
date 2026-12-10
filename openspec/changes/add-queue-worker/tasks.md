@@ -6,7 +6,7 @@ Each numbered group is one PR, merged in order. Every PR must leave `make check`
 
 - [x] 1.1 Add `bullmq`; make `LogSink.push` return `Promise<void>`; update `stdoutSink`, router (await + `next(err)`) and existing tests
 - [x] 1.2 Add `src/queue/queueSink.ts`: `createQueueSink(queue)` → `addBulk` one job per record with `attempts: 3`, fixed 1 s backoff, `removeOnComplete`, bounded `removeOnFail`
-- [ ] 1.3 Error handler maps enqueue failure to `503 {error}`; `index.ts` uses the queue sink when `REDIS_URL` is set, else `stdoutSink`; add `redisUrl` to `config.ts`
+- [x] 1.3 Error handler maps enqueue failure to `503 {error}`; `index.ts` uses the queue sink when `REDIS_URL` is set, else `stdoutSink`; add `redisUrl` to `config.ts`
 - [ ] 1.4 Tests: queue sink (stub queue: job per record, options, rejection), router `503`, no partial acceptance
 
 ## 2. PR – Worker service

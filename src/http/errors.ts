@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { QueueUnavailableError } from '../queue/errors';
 
 export const notFoundHandler: RequestHandler = (req, res) => {
     res.status(404).json({ error: `Not found: ${req.method} ${req.path}` });
@@ -12,6 +13,10 @@ function statusOf(err: { status?: unknown; statusCode?: unknown }): number {
 export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     if (res.headersSent) {
         next(err);
+        return;
+    }
+    if (err instanceof QueueUnavailableError) {
+        res.status(503).json({ error: 'Queue unavailable' });
         return;
     }
     const status = statusOf(err);
