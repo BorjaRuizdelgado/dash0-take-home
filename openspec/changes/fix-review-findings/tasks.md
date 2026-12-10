@@ -8,9 +8,9 @@
 
 ## 2. Integration test target
 
-- [ ] 2.1 Add a `test-integration` Makefile target (with a `##` help line). It starts `log-service-redis-test` on port 6390, waits for `redis-cli ping`, runs the suite with `REDIS_URL=redis://localhost:6390`, removes the container in a `trap`, and exits with the test exit code. Verify that `make test-integration` shows 0 skipped test files and `docker ps -a` shows no leftover container
-- [ ] 2.2 Verify the failure path: make one test fail on purpose, run `make test-integration`, confirm it exits non-zero with no container left behind, then revert the failing test
-- [ ] 2.3 Document `make test-integration` in the README (Quick start list and the "Queue and worker" section that mentions skipped tests), and verify `make help` lists it
+- [x] 2.1 Add a `test-integration` Makefile target (with a `##` help line). It starts `log-service-redis-test` on port 6390, waits for `redis-cli ping`, runs the suite with `REDIS_URL=redis://localhost:6390`, removes the container in a `trap`, and exits with the test exit code. Verify that `make test-integration` shows 0 skipped test files and `docker ps -a` shows no leftover container
+- [x] 2.2 Verify the failure path: make one test fail on purpose, run `make test-integration`, confirm it exits non-zero with no container left behind, then revert the failing test
+- [x] 2.3 Document `make test-integration` in the README (Quick start list and the "Queue and worker" section that mentions skipped tests), and verify `make help` lists it
 
 ## 3. Failed-records counter
 
