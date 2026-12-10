@@ -14,10 +14,10 @@
 
 ## 3. Failed-records counter
 
-- [ ] 3.1 Add the `records.failed` counter (unit `{record}`) to `src/shared/metrics.ts`, with an `add(count, attributes)` wrapper
-- [ ] 3.2 In `src/worker/processor.ts`, widen `ProcessorJob` to include `opts`, and in the `catch` increment `records.failed` with `log.level` when `attemptsMade + 1 >= (opts.attempts ?? 1)`. Add cases to `processor.metrics.test.ts` (final attempt counts 1, earlier attempt counts 0, a missing `attempts` counts as final) and verify they pass
-- [ ] 3.3 Verify against Redis with `make test-integration`, adding a case to `queue.integration.test.ts` if no existing test covers it: a `simulateFailure` record moves `records.failed` by 1 and `jobs.failed` by 4
-- [ ] 3.4 Add `records.failed` to the metrics table in `docs/observability.md`, and say there that `jobs.*` count attempts while `records.*` count entries
+- [x] 3.1 Add the `records.failed` counter (unit `{record}`) to `src/shared/metrics.ts`, with an `add(count, attributes)` wrapper
+- [x] 3.2 In `src/worker/processor.ts`, widen `ProcessorJob` to include `opts`, and in the `catch` increment `records.failed` with `log.level` when `attemptsMade + 1 >= (opts.attempts ?? 1)`. Add cases to `processor.metrics.test.ts` (final attempt counts 1, earlier attempt counts 0, a missing `attempts` counts as final) and verify they pass
+- [x] 3.3 Verify against Redis with `make test-integration`, adding a case to `queue.integration.test.ts` if no existing test covers it: a `simulateFailure` record moves `records.failed` by 1 and `jobs.failed` by 4
+- [x] 3.4 Add `records.failed` to the metrics table in `docs/observability.md`, and say there that `jobs.*` count attempts while `records.*` count entries
 
 ## 4. Configuration validation
 
