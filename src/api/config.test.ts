@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadServiceConfig } from './config';
+import { loadApiConfig, loadServiceConfig } from './config';
 
 let dir: string;
 
@@ -95,5 +95,61 @@ describe('loadServiceConfig', () => {
         const path = writeConfig('no-rate.json', withoutRate);
 
         expect(() => loadServiceConfig(path)).toThrow(/rateLimit/);
+    });
+});
+
+describe('loadApiConfig', () => {
+    const load = (env: Record<string, string> = {}) =>
+        loadApiConfig({ CONFIG_FILE: writeConfig('api-env.json', valid), ...env });
+
+    it('uses the defaults when the variables are unset', () => {
+        expect(load()).toEqual({
+            port: 3003,
+            bodyLimit: 1048576,
+            maxBatchSize: 1000,
+            maxQueueDepth: 10000,
+            redisUrl: undefined,
+            rateLimit: valid.rateLimit,
+            apiKeys: valid.apiKeys,
+        });
+    });
+
+    it('reads the variables that are set', () => {
+        const cfg = load({
+            PORT: '8080',
+            BODY_LIMIT_BYTES: '2048',
+            MAX_BATCH_SIZE: '50',
+            MAX_QUEUE_DEPTH: '200',
+            REDIS_URL: 'redis://redis:6379',
+        });
+
+        expect(cfg).toMatchObject({
+            port: 8080,
+            bodyLimit: 2048,
+            maxBatchSize: 50,
+            maxQueueDepth: 200,
+            redisUrl: 'redis://redis:6379',
+        });
+    });
+
+    it('allows MAX_QUEUE_DEPTH=0', () => {
+        expect(load({ MAX_QUEUE_DEPTH: '0' }).maxQueueDepth).toBe(0);
+    });
+
+    it.each([
+        ['MAX_BATCH_SIZE', 'abc'],
+        ['MAX_BATCH_SIZE', '0'],
+        ['MAX_QUEUE_DEPTH', '-1'],
+        ['BODY_LIMIT_BYTES', '10kb'],
+        ['BODY_LIMIT_BYTES', '0'],
+        ['PORT', '70000'],
+        ['PORT', '0'],
+        ['PORT', '3000.5'],
+    ])('rejects %s=%j naming the variable and value', (name, raw) => {
+        expect(() => load({ [name]: raw })).toThrow(new RegExp(`${name} must be an integer .*got "${raw}"`));
+    });
+
+    it('still reports a missing service config file', () => {
+        expect(() => loadApiConfig({ CONFIG_FILE: join(dir, 'absent.json') })).toThrow(/Cannot load config file/);
     });
 });

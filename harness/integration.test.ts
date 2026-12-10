@@ -3,10 +3,12 @@ import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/api/app';
 import { createMemoryKeyStore } from '../src/api/auth/keyStore';
-import { config } from '../src/api/config';
+import { loadApiConfig } from '../src/api/config';
 import type { LogSink } from '../src/api/logs/sink';
 import { runScenarios, type ScenarioResult } from './run';
 import { scenarios } from './scenarios';
+
+const config = loadApiConfig();
 
 describe('harness against createApp()', () => {
     let server: Server;

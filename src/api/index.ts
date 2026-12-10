@@ -5,7 +5,7 @@ import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 import { createApp } from './app';
 import { createMemoryKeyStore } from './auth/keyStore';
-import { config } from './config';
+import { loadApiConfig } from './config';
 import type { LogRecord } from '../shared/logRecord';
 import { stdoutSink, type LogSink } from './logs/sink';
 import { createQueueTelemetry, LOG_QUEUE_NAME } from '../shared/queue';
@@ -59,6 +59,7 @@ async function waitForRedisOrExit(redis: IORedis): Promise<void> {
 }
 
 async function main(): Promise<void> {
+    const config = loadApiConfig();
     const queueResources = config.redisUrl ? createQueueResources(config.redisUrl) : undefined;
     if (queueResources) {
         // The rate-limit store is built on this client, and express-rate-limit loads its scripts at startup,
@@ -70,7 +71,6 @@ async function main(): Promise<void> {
     const sink: LogSink = queueResources ? queueResources.sink : stdoutSink;
     const rateLimitStore = queueResources ? createRedisStore(queueResources.redis) : undefined;
     const app = createApp(sink, { ...config, keyStore: createMemoryKeyStore(config.apiKeys), rateLimitStore });
-
     const server = app.listen(config.port, () => {
         log('info', 'Server started', { port: config.port, sink: queueResources ? 'queue' : 'stdout' });
     });

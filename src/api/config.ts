@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import { parseIntEnv } from '../shared/env';
 
 const serviceConfigSchema = z
     .object({
@@ -59,13 +60,31 @@ export function loadServiceConfig(path: string): ServiceConfig {
     return result.data;
 }
 
-const service = loadServiceConfig(resolve(process.env.CONFIG_FILE ?? DEFAULT_CONFIG_FILE));
+export interface ApiConfig {
+    port: number;
+    bodyLimit: number;
+    maxBatchSize: number;
+    maxQueueDepth: number;
+    redisUrl: string | undefined;
+    rateLimit: ServiceConfig['rateLimit'];
+    apiKeys: ServiceConfig['apiKeys'];
+}
 
-export const config = {
-    port: parseInt(process.env.PORT ?? '3003', 10),
-    bodyLimit: parseInt(process.env.BODY_LIMIT_BYTES ?? '1048576', 10),
-    maxBatchSize: parseInt(process.env.MAX_BATCH_SIZE ?? '1000', 10),
-    redisUrl: process.env.REDIS_URL || undefined,
-    rateLimit: service.rateLimit,
-    apiKeys: service.apiKeys,
-};
+/**
+ * Builds the API config from the environment and the service config file. Throws on the first invalid value,
+ * so startup fails fast. Called from main(), not at import time.
+ */
+export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
+    const service = loadServiceConfig(resolve(env.CONFIG_FILE ?? DEFAULT_CONFIG_FILE));
+
+    return {
+        port: parseIntEnv(env, 'PORT', { default: 3003, min: 1, max: 65535 }),
+        bodyLimit: parseIntEnv(env, 'BODY_LIMIT_BYTES', { default: 1048576, min: 1 }),
+        maxBatchSize: parseIntEnv(env, 'MAX_BATCH_SIZE', { default: 1000, min: 1 }),
+        // Not enforced yet: queue-full backpressure reads this value.
+        maxQueueDepth: parseIntEnv(env, 'MAX_QUEUE_DEPTH', { default: 10000, min: 0 }),
+        redisUrl: env.REDIS_URL || undefined,
+        rateLimit: service.rateLimit,
+        apiKeys: service.apiKeys,
+    };
+}
