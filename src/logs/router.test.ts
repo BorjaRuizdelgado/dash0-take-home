@@ -1,9 +1,12 @@
+import type { Queue } from 'bullmq';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import type { LogRecord } from './schema';
 import type { LogSink } from './sink';
 import { createMemoryKeyStore } from '../auth/keyStore';
+import { QueueUnavailableError } from '../queue/errors';
+import { createQueueSink } from '../queue/queueSink';
 
 const AUTH = 'Bearer dev-key-change-me';
 const keyStore = createMemoryKeyStore([{ id: 'demo', key: 'dev-key-change-me' }]);
@@ -22,9 +25,9 @@ function record(overrides: Record<string, unknown> = {}): Record<string, unknown
     return { timestamp: '2024-11-01T12:00:00Z', level: 'info', message: 'hello', ...overrides };
 }
 
-function setup(maxBatchSize = 1000) {
+function setup(maxBatchSize = 1000, sink?: LogSink) {
     const fake = fakeSink();
-    const app = createApp(fake.sink, { bodyLimit: 1024 * 1024, maxBatchSize, keyStore, rateLimit: { limit: 1000, windowMs: 1000 } });
+    const app = createApp(sink ?? fake.sink, { bodyLimit: 1024 * 1024, maxBatchSize, keyStore, rateLimit: { limit: 1000, windowMs: 1000 } });
     return { app, pushed: fake.pushed };
 }
 
@@ -126,6 +129,43 @@ describe('POST /logs/json', () => {
         const res = await request(app).post('/logs/json').set('Authorization', AUTH).send([record(), record()]);
 
         expect(res.status).toBe(202);
+    });
+});
+
+describe('sink failures on POST /logs/json', () => {
+    const rejecting = (error: unknown): LogSink => ({
+        push: async () => {
+            throw error;
+        },
+    });
+
+    it('returns 503 when the sink throws QueueUnavailableError', async () => {
+        const { app } = setup(1000, rejecting(new QueueUnavailableError('x')));
+
+        const res = await request(app).post('/logs/json').set('Authorization', AUTH).send([record()]);
+
+        expect(res.status).toBe(503);
+        expect(res.body).toEqual({ error: 'Queue unavailable' });
+    });
+
+    it('returns 500 with a generic message when the sink throws a generic Error', async () => {
+        const { app } = setup(1000, rejecting(new Error('secret internal detail')));
+
+        const res = await request(app).post('/logs/json').set('Authorization', AUTH).send([record()]);
+
+        expect(res.status).toBe(500);
+        expect(res.body).toEqual({ error: 'Internal server error' });
+    });
+
+    it('returns 503 with no accepted count when the queue sink fails (no partial acceptance)', async () => {
+        const addBulk = vi.fn().mockRejectedValue(new Error('redis down'));
+        const { app } = setup(1000, createQueueSink({ addBulk } as unknown as Pick<Queue<LogRecord>, 'addBulk'>));
+
+        const res = await request(app).post('/logs/json').set('Authorization', AUTH).send([record(), record()]);
+
+        expect(res.status).toBe(503);
+        expect(res.body).toEqual({ error: 'Queue unavailable' });
+        expect(res.body).not.toHaveProperty('accepted');
     });
 });
 
