@@ -1,6 +1,7 @@
 // Must stay the FIRST import: it starts OpenTelemetry before express/http/ioredis are loaded. Do not reorder.
 import { telemetry } from '../shared/instrument';
 import { once } from 'node:events';
+import type { Server } from 'node:http';
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 import { createApp } from './app';
@@ -14,6 +15,7 @@ import { shutdownTelemetry } from '../shared/telemetry';
 import { log } from '../shared/log';
 import { createQueueSink } from './queue/queueSink';
 import { createRedisStore } from './rate-limit/redisStore';
+import { closeServer, SHUTDOWN_TIMEOUT_MS } from './shutdown';
 
 const REDIS_READY_TIMEOUT_MS = 10_000;
 
@@ -75,28 +77,38 @@ async function main(): Promise<void> {
         log('info', 'Server started', { port: config.port, sink: queueResources ? 'queue' : 'stdout' });
     });
 
-    async function shutdown(signal: string): Promise<void> {
-        log('info', `Received ${signal}, shutting down`);
-        server.close();
-        if (queueResources) {
-            try {
-                await queueResources.queue.close();
-            } catch (err) {
-                log(
-                    'error',
-                    `Failed to close queue: ${err instanceof Error ? err.message : String(err)}`,
-                    {},
-                    process.stderr,
-                );
-            }
-            queueResources.redis.disconnect();
-        }
-        await shutdownTelemetry(telemetry);
-        process.exit(0);
-    }
+    process.on('SIGTERM', () => void shutdown('SIGTERM', server, queueResources));
+    process.on('SIGINT', () => void shutdown('SIGINT', server, queueResources));
+}
 
-    process.on('SIGTERM', () => void shutdown('SIGTERM'));
-    process.on('SIGINT', () => void shutdown('SIGINT'));
+let shuttingDown = false;
+
+async function closeQueueResources(queueResources: QueueResources): Promise<void> {
+    try {
+        await queueResources.queue.close();
+    } catch (err) {
+        log('error', `Failed to close queue: ${err instanceof Error ? err.message : String(err)}`, {}, process.stderr);
+    }
+    queueResources.redis.disconnect();
+}
+
+async function shutdown(signal: string, server: Server, queueResources: QueueResources | undefined): Promise<void> {
+    if (shuttingDown) {
+        return;
+    }
+    shuttingDown = true;
+    log('info', `Received ${signal}, shutting down`);
+    try {
+        // Drain HTTP first so in-flight batches are enqueued before the queue and Redis are closed.
+        await closeServer(server, SHUTDOWN_TIMEOUT_MS);
+    } catch (err) {
+        log('error', `Failed to close HTTP server: ${err instanceof Error ? err.message : String(err)}`, {}, process.stderr);
+    }
+    if (queueResources) {
+        await closeQueueResources(queueResources);
+    }
+    await shutdownTelemetry(telemetry);
+    process.exit(0);
 }
 
 main().catch((err: unknown) => {
