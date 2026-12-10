@@ -5,7 +5,7 @@ Each numbered group is one PR, merged in order. Every PR must leave `make check`
 ## 1. PR 6 – API-key auth
 
 - [x] 1.1 Add config loading to `src/config.ts`: read `CONFIG_FILE` (default `config/service.json`), validate `apiKeys` (≥1, unique ids) and `rateLimit` (positive ints) with zod, fail fast; add `config/service.json` with the dev key; unit tests for valid/invalid files
-- [ ] 1.2 Add `src/auth/keyStore.ts` (`KeyStore`, `createMemoryKeyStore` over SHA-256 digests) and tests
+- [x] 1.2 Add `src/auth/keyStore.ts` (`KeyStore`, `createMemoryKeyStore` over SHA-256 digests) and tests
 - [ ] 1.3 Add `src/auth/middleware.ts` (Bearer parse, 401 JSON, sets `res.locals.apiKeyId`) and tests: valid, missing, wrong scheme, unknown key
 - [ ] 1.4 Wire in `createApp(sink, options)`: `/logs` → auth → `express.json` → router; unknown routes still 404; update `index.ts`, existing route/error/harness-integration tests to pass a key store and header; copy `config/` in the Dockerfile
 - [ ] 1.5 Verify end to end with `make dev` + curl (401 / 202)
