@@ -61,8 +61,15 @@ export function selectScenarios(all: Scenario[], name?: string): Scenario[] {
     return match;
 }
 
+function hasAuthorization(headers: Record<string, string> | undefined): boolean {
+    return Object.keys(headers ?? {}).some((name) => name.toLowerCase() === 'authorization');
+}
+
 export async function runScenario(baseUrl: string, scenario: Scenario): Promise<ScenarioResult> {
-    const { method, path, headers, body } = scenario.request;
+    const { method, path, headers: ownHeaders, body } = scenario.request;
+    const headers = hasAuthorization(ownHeaders)
+        ? ownHeaders
+        : { ...ownHeaders, Authorization: `Bearer ${process.env.API_KEY ?? 'dev-key-change-me'}` };
     const url = baseUrl.replace(/\/$/, '') + path;
     try {
         const response = await fetch(url, { method, headers, body });

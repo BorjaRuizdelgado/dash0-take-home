@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
+import { createMemoryKeyStore } from '../src/auth/keyStore';
 import { config } from '../src/config';
 import type { LogSink } from '../src/logs/sink';
 import { runScenario } from './run';
@@ -18,7 +19,7 @@ describe('harness against createApp()', () => {
     };
 
     beforeAll(async () => {
-        const app = createApp(sink, config);
+        const app = createApp(sink, { ...config, keyStore: createMemoryKeyStore(config.apiKeys) });
         server = app.listen(0, '127.0.0.1');
         await new Promise<void>((resolve) => server.once('listening', () => resolve()));
         const { port } = server.address() as AddressInfo;

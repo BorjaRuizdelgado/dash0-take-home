@@ -1,19 +1,26 @@
 import express from 'express';
-import { config } from './config';
+import { createAuthMiddleware } from './auth/middleware';
+import type { KeyStore } from './auth/keyStore';
 import { errorHandler, notFoundHandler } from './http/errors';
 import { createLogsRouter } from './logs/router';
 import type { LogSink } from './logs/sink';
 
-export interface Limits {
+export interface AppOptions {
     bodyLimit: number;
     maxBatchSize: number;
+    keyStore: KeyStore;
 }
 
-export function createApp(sink: LogSink, limits: Limits = config) {
+export function createApp(sink: LogSink, options: AppOptions) {
     const app = express();
 
-    app.use(express.json({ limit: limits.bodyLimit }));
-    app.use('/logs', createLogsRouter(sink, limits.maxBatchSize));
+    // Auth runs before body parsing so unauthenticated requests are rejected cheaply.
+    app.use(
+        '/logs',
+        createAuthMiddleware(options.keyStore),
+        express.json({ limit: options.bodyLimit }),
+        createLogsRouter(sink, options.maxBatchSize),
+    );
     app.use(notFoundHandler);
     app.use(errorHandler);
 

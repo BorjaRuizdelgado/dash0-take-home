@@ -1,12 +1,15 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app';
+import { createMemoryKeyStore } from '../auth/keyStore';
 import type { LogSink } from '../logs/sink';
 
+const AUTH = 'Bearer dev-key-change-me';
+const keyStore = createMemoryKeyStore([{ id: 'demo', key: 'dev-key-change-me' }]);
 const sink: LogSink = { push: () => undefined };
 
 function setup(bodyLimit = 1024 * 1024) {
-    return createApp(sink, { bodyLimit, maxBatchSize: 1000 });
+    return createApp(sink, { bodyLimit, maxBatchSize: 1000, keyStore });
 }
 
 describe('JSON error responses', () => {
@@ -18,8 +21,15 @@ describe('JSON error responses', () => {
         expect(res.body.error).toContain('/does-not-exist');
     });
 
+    it('returns a JSON 404 for an unknown route even without auth', async () => {
+        const res = await request(setup()).post('/does-not-exist').send('{"not": valid');
+
+        expect(res.status).toBe(404);
+        expect(res.body.error).toContain('/does-not-exist');
+    });
+
     it('returns a JSON 404 for a known path with the wrong method', async () => {
-        const res = await request(setup()).get('/logs/json');
+        const res = await request(setup()).get('/logs/json').set('Authorization', AUTH);
 
         expect(res.status).toBe(404);
         expect(res.headers['content-type']).toMatch(/application\/json/);
@@ -28,6 +38,7 @@ describe('JSON error responses', () => {
     it('returns a JSON 400 for a malformed JSON body', async () => {
         const res = await request(setup())
             .post('/logs/json')
+            .set('Authorization', AUTH)
             .set('Content-Type', 'application/json')
             .send('{"not": valid');
 
@@ -36,11 +47,21 @@ describe('JSON error responses', () => {
         expect(res.body.error).toEqual(expect.any(String));
     });
 
+    it('returns a JSON 401 for a malformed JSON body without auth (body is not parsed)', async () => {
+        const res = await request(setup())
+            .post('/logs/json')
+            .set('Content-Type', 'application/json')
+            .send('{"not": valid');
+
+        expect(res.status).toBe(401);
+        expect(res.body).toEqual({ error: 'Unauthorized' });
+    });
+
     it('returns a JSON 413 for a body over the configured limit', async () => {
         const app = setup(100);
         const big = [{ timestamp: '2024-11-01T12:00:00Z', level: 'info', message: 'x'.repeat(500) }];
 
-        const res = await request(app).post('/logs/json').send(big);
+        const res = await request(app).post('/logs/json').set('Authorization', AUTH).send(big);
 
         expect(res.status).toBe(413);
         expect(res.headers['content-type']).toMatch(/application\/json/);
