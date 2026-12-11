@@ -6,7 +6,7 @@ services:
     # No container_name and no host port: replicas can be scaled freely.
     expose:
       - "3003"
-    # Telemetry goes to the local otel-collector by default; set OTEL_SDK_DISABLED=true to turn it off (see docs/observability.md).
+    # Telemetry goes to the local otel-collector by default; set OTEL_SDK_DISABLED=true to turn it off (see README.md, Observability).
     environment:
       REDIS_URL: redis://redis:6379
       MAX_QUEUE_DEPTH: ${MAX_QUEUE_DEPTH:-10000}
@@ -27,7 +27,7 @@ services:
     image: dash0-log-service
     # No container_name and no ports: scale with `docker compose up --scale worker=N`.
     command: ["node", "dist/worker/index.js"]
-    # Telemetry goes to the local otel-collector by default; set OTEL_SDK_DISABLED=true to turn it off (see docs/observability.md).
+    # Telemetry goes to the local otel-collector by default; set OTEL_SDK_DISABLED=true to turn it off (see README.md, Observability).
     environment:
       REDIS_URL: redis://redis:6379
       WORKER_CONCURRENCY: "5"

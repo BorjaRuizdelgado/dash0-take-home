@@ -9,7 +9,7 @@ export const LogRecordSchema = z.strictObject({
     meta: z
         .looseObject({
             service: z.string().optional(),
-            // Test hook: the worker fails every attempt for this record (see docs/observability.md).
+            // Test hook: the worker fails every attempt for this record (see README.md, Queue and worker).
             simulateFailure: z.boolean().optional(),
         })
         .optional(),
