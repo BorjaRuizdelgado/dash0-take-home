@@ -19,7 +19,7 @@ export interface Scenario {
     auth?: boolean;
 }
 
-/** Must exceed the service's default body limit (config.bodyLimit, 1 MB). */
+/** Must exceed the API's default body limit (BODY_LIMIT_BYTES, 1 MB). */
 export const OVERSIZE_BODY_BYTES = 1024 * 1024 + 1024;
 
 const JSON_HEADERS = { 'content-type': 'application/json' };

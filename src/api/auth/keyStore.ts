@@ -10,8 +10,9 @@ function digest(value: string): string {
 }
 
 /**
- * In-memory KeyStore that keeps only SHA-256 digests of the keys. Lookup is one
- * hash plus a Map lookup, so it does not compare the secret byte by byte.
+ * In-memory KeyStore that keeps only SHA-256 digests of the keys, so raw keys are
+ * never held in memory. Lookup hashes the presented token and finds the digest in a
+ * Map. That is not a constant-time comparison.
  */
 export function createMemoryKeyStore(keys: { id: string; key: string }[]): KeyStore {
     const idByDigest = new Map<string, string>();
